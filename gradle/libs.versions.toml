@@ -14,7 +14,7 @@ jackson = "3.3.0"
 # rather than relying on the spring-boot-bom's managed 2.21.5 being a floor.
 jackson-legacy = "2.23.0"
 jjwt = "0.13.0"
-postgresql = "42.7.14"
+postgresql = "42.7.15"
 bouncycastle = "1.87"
 apache-fop = "2.12"
 qrcode-kotlin = "4.5.0"
