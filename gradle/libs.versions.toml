@@ -37,7 +37,7 @@ mockk = "1.14.12"
 testcontainers = "2.0.5"
 apache-pdfbox = "3.0.8"
 image-comparison = "4.4.0"
-awaitility = "4.3.0"
+awaitility = "4.4.0"
 
 # Plugin versions
 sonarqube = "7.6.0.18749"
