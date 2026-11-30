@@ -305,9 +305,12 @@ describe('TicketScreen', () => {
       cy.get('body').type('{enter}');
       // The preview monitor follows SSE and can show the next ticket before the request that
       // advanced it has returned - and the screen ignores the shortcuts while that request is in
-      // flight, so the next key press has to wait for it.
+      // flight, so the next key press has to wait for it. cy.wait() alone is not enough: it
+      // resolves once Cypress sees the response, which can be before the screen has processed it
+      // and cleared its in-flight flag. The "nicht bezahlt" button is disabled on that same flag.
       cy.wait('@showNext');
       assertTicketText('2');
+      cy.byTestId('costcontribution-paid-no-button').should('be.enabled');
 
       cy.get('body').type('n');
       assertTicketText('3');
