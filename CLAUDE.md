@@ -750,8 +750,8 @@ Authentication: Basic HTTP auth at `POST /api/login` opens a login session - a r
   `release.yml` is deliberately ungated —
   every release produces a new version tag, image and userguide PDF regardless of what changed.
   Two jobs are gated on *who* opened the pull request rather than on what it touched: `deploy-dev`
-  and, with it, `build-push-image` are skipped for Renovate, since a pull-request image exists
-  only to be deployed to dev. And `lighthouse` doesn't run on a pull request at all (ADR-0055).
+  and, with it, `build-push-image` are skipped for Renovate and Dependabot, since a pull-request
+  image exists only to be deployed to dev (and a Dependabot run doesn't get the deploy secrets). And `lighthouse` doesn't run on a pull request at all (ADR-0055).
 - **Light and dark theme**: `ThemeService` puts `dark-theme` on `<html>`; `assets/theme-init.js` does the
   same before first paint (a separate file, since the CSP allows no inline script). `scss/_dark-theme.scss`
   is everything the dark theme does: Material's `--mat-sys-*` tokens, the Tailwind palette variables
