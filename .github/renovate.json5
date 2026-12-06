@@ -94,6 +94,24 @@
       groupName: 'gradle testing tools',
     },
     {
+      // 1.14.13 breaks stubbing a call chain through Optional, so every `findByIdOrNull` stub fails
+      // (mockk/mockk#1667, fixed by #1668 for the next release).
+      matchManagers: ['gradle'],
+      matchPackageNames: ['io.mockk:mockk-jvm'],
+      allowedVersions: '!/^1\\.14\\.13$/',
+    },
+    {
+      // The libraries and the Gradle plugins share the `kotlin` version in libs.versions.toml, so they
+      // have to arrive in one pull request instead of the monorepo preset's plus one for the plugins.
+      matchManagers: ['gradle'],
+      matchPackageNames: ['/^org\\.jetbrains\\.kotlin[.:]/'],
+      groupName: 'kotlin',
+      // The codeql-backend check refuses to compile anything newer than the Kotlin its CodeQL bundle
+      // supports ("Kotlin version 2.5.0 is too recent. CodeQL currently supports versions below
+      // 2.4.30"). Raise this once github/codeql-action ships a bundle that supports the next version.
+      allowedVersions: '<2.4.30',
+    },
+    {
       matchManagers: ['npm'],
       matchPackageNames: ['chart.js', 'ng2-charts'],
       groupName: 'charts',
