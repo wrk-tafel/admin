@@ -15,7 +15,7 @@ services:
       - tafeladmin_net
 
   pgadmin:
-    image: "dpage/pgadmin4:9.19.0"
+    image: "dpage/pgadmin4:9.20.0"
     container_name: tafeladmin-pgadmin
     hostname: tafeladmin-pgadmin
     ports:
