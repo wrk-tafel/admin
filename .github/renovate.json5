@@ -5,8 +5,8 @@
   extends: ['config:recommended', ':pinAllExceptPeerDependencies', 'helpers:pinGitHubActionDigests'],
 
   timezone: 'Europe/Vienna',
-  // The instance only runs on Sundays, see .github/workflows/renovate.yml in wrk-infrastructure.
-  schedule: ['* * * * 0'],
+  // No schedule of its own: the instance runs daily (.github/workflows/renovate.yml in
+  // wrk-infrastructure), so a security fix is proposed the day after its release.
   prConcurrentLimit: 50,
   prHourlyLimit: 0,
   labels: ['dependencies'],
