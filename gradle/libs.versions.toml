@@ -41,7 +41,7 @@ awaitility = "4.4.0"
 
 # Plugin versions
 sonarqube = "7.6.0.18749"
-ktlint-gradle = "14.2.0"
+ktlint-gradle = "15.0.1"
 
 [libraries]
 # Kotlin
