@@ -93,7 +93,7 @@
     "handlebars": "4.7.10",
     "brace-expansion": "5.1.2",
     "minimatch": "11.0.12",
-    "qs": "6.17.1",
+    "qs": "6.17.2",
     "cypress-axe": {
       "cypress": "$cypress"
     }
