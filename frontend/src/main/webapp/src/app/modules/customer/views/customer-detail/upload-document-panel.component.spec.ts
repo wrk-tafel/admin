@@ -3,7 +3,7 @@ import {TestBed} from '@angular/core/testing';
 import {BehaviorSubject, of} from 'rxjs';
 import {UploadDocumentPanelComponent} from './upload-document-panel.component';
 import {AppConfig, ConfigApiService} from '../../../../api/config-api.service';
-import {DocumentScannerApiService} from '../../../../api/document-scanner-api.service';
+import {DocumentScannerApiService, ScannerFilesResponse} from '../../../../api/document-scanner-api.service';
 
 describe('UploadDocumentPanelComponent', () => {
   let configApiService: MockedObject<ConfigApiService>;
@@ -17,9 +17,9 @@ describe('UploadDocumentPanelComponent', () => {
       observeConfig: vi.fn().mockName('ConfigApiService.observeConfig').mockReturnValue(config.asObservable())
     };
     const documentScannerApiServiceSpy = {
-      getScannerFiles: vi.fn().mockName('DocumentScannerApiService.getScannerFiles').mockReturnValue(of({items: []})),
+      getScannerFiles: vi.fn().mockName('DocumentScannerApiService.getScannerFiles').mockReturnValue(of({items: [], available: true})),
       listenForScannerFileChanges: vi.fn().mockName('DocumentScannerApiService.listenForScannerFileChanges')
-        .mockReturnValue(of({items: []})),
+        .mockReturnValue(of({items: [], available: true})),
       getScannerFileContentUrl: vi.fn().mockName('DocumentScannerApiService.getScannerFileContentUrl').mockReturnValue('')
     };
 
@@ -99,17 +99,61 @@ describe('UploadDocumentPanelComponent', () => {
     expect(fixture.nativeElement.querySelector('[testid="documentSourceScanner"]')).not.toBeNull();
   });
 
-  it('loads the scanner file list only once the scanner source is selected', () => {
+  it('reads the scanner folder once when the deployment has one, to know whether it can be used', () => {
     const documentScannerApiService = TestBed.inject(DocumentScannerApiService) as MockedObject<DocumentScannerApiService>;
+    const fixture = TestBed.createComponent(UploadDocumentPanelComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.selectSource('scanner');
+
+    expect(documentScannerApiService.getScannerFiles).toHaveBeenCalledTimes(1);
+    expect(documentScannerApiService.listenForScannerFileChanges).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not read a scanner folder the deployment does not have', () => {
+    const documentScannerApiService = TestBed.inject(DocumentScannerApiService) as MockedObject<DocumentScannerApiService>;
+    configApiService.observeConfig.mockReturnValue(of({
+      version: '1.0.0', buildDate: 'unknown', scannerFolderEnabled: false, environmentLabel: ''
+    }));
     const fixture = TestBed.createComponent(UploadDocumentPanelComponent);
     fixture.detectChanges();
 
     expect(documentScannerApiService.getScannerFiles).not.toHaveBeenCalled();
+    expect(documentScannerApiService.listenForScannerFileChanges).not.toHaveBeenCalled();
+  });
 
+  it('disables the scanner source and says so while the scanner folder cannot be read', () => {
+    const documentScannerApiService = TestBed.inject(DocumentScannerApiService) as MockedObject<DocumentScannerApiService>;
+    documentScannerApiService.getScannerFiles.mockReturnValue(of({items: [], available: false}));
+    documentScannerApiService.listenForScannerFileChanges.mockReturnValue(of({items: [], available: false}));
+    const fixture = TestBed.createComponent(UploadDocumentPanelComponent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.scannerAvailable()).toBe(false);
+    expect(fixture.nativeElement.querySelector('[testid="scannerUnavailable"]').textContent).toContain('Kein Scanner verfügbar');
+    expect(fixture.nativeElement.querySelector('[testid="documentSourceScanner"] button').disabled).toBe(true);
+  });
+
+  it('moves back to the file upload when the scanner folder becomes unreachable, and offers it again once it is back', () => {
+    const documentScannerApiService = TestBed.inject(DocumentScannerApiService) as MockedObject<DocumentScannerApiService>;
+    const changes = new BehaviorSubject<ScannerFilesResponse>({items: [], available: true});
+    documentScannerApiService.listenForScannerFileChanges.mockReturnValue(changes.asObservable());
+    const fixture = TestBed.createComponent(UploadDocumentPanelComponent);
+    fixture.detectChanges();
     fixture.componentInstance.selectSource('scanner');
+    fixture.componentInstance.selectedScannerFileName.set('scan-1.pdf');
 
-    expect(documentScannerApiService.getScannerFiles).toHaveBeenCalled();
-    expect(documentScannerApiService.listenForScannerFileChanges).toHaveBeenCalled();
+    changes.next({items: [], available: false});
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.source()).toBe('upload');
+    expect(fixture.componentInstance.selectedScannerFileName()).toBeNull();
+    expect(fixture.nativeElement.querySelector('[testid="scannerUnavailable"]')).not.toBeNull();
+
+    changes.next({items: [], available: true});
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[testid="scannerUnavailable"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[testid="documentSourceScanner"] button').disabled).toBe(false);
   });
 
   // An import removes the file it took from the scanner folder. Waiting for the announcement of
@@ -127,10 +171,11 @@ describe('UploadDocumentPanelComponent', () => {
     expect(documentScannerApiService.getScannerFiles).toHaveBeenCalled();
   });
 
-  it('does not read the scanner file list after an upload from the file picker', () => {
+  it('does not read the scanner file list again after an upload from the file picker', () => {
     const documentScannerApiService = TestBed.inject(DocumentScannerApiService) as MockedObject<DocumentScannerApiService>;
     const fixture = TestBed.createComponent(UploadDocumentPanelComponent);
     fixture.detectChanges();
+    documentScannerApiService.getScannerFiles.mockClear();
 
     fixture.componentInstance.reset();
 

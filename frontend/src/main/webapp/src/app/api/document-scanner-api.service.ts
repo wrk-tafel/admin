@@ -30,6 +30,8 @@ export class DocumentScannerApiService {
 
 export interface ScannerFilesResponse {
   items: ScannerFileItem[];
+  /** False while the scanner folder is missing or cannot be read (the NAS is not there). */
+  available: boolean;
 }
 
 export interface ScannerFileItem {

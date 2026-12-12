@@ -4,6 +4,7 @@ Diese Datei dokumentiert die nennenswerten Änderungen an Tafel Admin auf Deutsc
 Jeder Eintrag ist eine einzelne, nicht umgebrochene Zeile, die mit `- ` beginnt - die Release-Pipeline erkennt einen neuen Changelog-Eintrag genau daran.
 ## [Unreleased]
 - Kunden → Detailansicht: Der Button zum Erfassen einer neuen Notiz ist jetzt mit "Neue Notiz" beschriftet und steht zusätzlich im Tab "Notizen", statt nur als grünes "+" bei "Aktuellste Notiz".
+- Kunden → Dokumente: Ist der Scanner-Ordner nicht erreichbar, ist die Quelle "Scanner" ausgegraut und es erscheint "Kein Scanner verfügbar", statt einen leeren Ordner anzuzeigen; sobald er wieder erreichbar ist, steht sie von selbst wieder zur Verfügung.
 - Support-Anfrage: Der mitgeschickte Screenshot zeigt die Seite wieder in der Schrift der Anwendung; Button-Beschriftungen erscheinen darin nicht mehr abgeschnitten oder in einer Serifenschrift.
 
 ## [1.35.10] - 2026-11-15

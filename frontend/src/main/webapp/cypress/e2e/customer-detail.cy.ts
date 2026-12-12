@@ -690,6 +690,11 @@ describe('Customer Detail', () => {
   }
 
   describe('documents', () => {
+    // A missing scanner folder counts as "no scanner available", so every spec starts with one.
+    beforeEach(() => {
+      cy.task('clearScannerInbox');
+    });
+
     // Specs below switch the scanner folder off through the backend's own config file; leaving it
     // off would silently disable the source for everything that runs afterwards.
     afterEach(() => {
@@ -924,6 +929,31 @@ describe('Customer Detail', () => {
         cy.task('clearBackendConfig');
 
         cy.byTestId('documentSourceScanner', {timeout: 20000}).should('be.visible');
+      });
+    });
+
+    /**
+     * The deployment has a scanner folder, but the NAS share behind it is not there: the source is
+     * shown disabled with a note instead of as an empty folder, and comes back on its own once the
+     * folder can be read again (the backend polls it every second and pushes the change).
+     */
+    it('disables the scanner source while the scanner folder cannot be read', () => {
+      cy.task('removeScannerInbox');
+
+      cy.createDummyCustomer().then((response) => {
+        const customerId = response.body.data.id;
+        cy.visit('/kunden/detail/' + customerId);
+
+        cy.byTestId('documents-tab-label').click();
+        cy.byTestId('upload-document-panel').should('be.visible');
+        cy.byTestId('scannerUnavailable', {timeout: 10000}).should('contain.text', 'Kein Scanner verfügbar');
+        cy.byTestId('documentSourceScanner').find('button').should('be.disabled');
+        cy.checkAccessibility('[testid="upload-document-panel"]');
+
+        cy.task('clearScannerInbox');
+
+        cy.byTestId('scannerUnavailable', {timeout: 10000}).should('not.exist');
+        cy.byTestId('documentSourceScanner').find('button').should('not.be.disabled');
       });
     });
 
