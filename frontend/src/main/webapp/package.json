@@ -38,7 +38,7 @@
     "@angular/router": "22.3.3",
     "@angular/service-worker": "22.3.3",
     "@fontsource/roboto": "5.3.1",
-    "@material-symbols/svg-400": "0.50.0",
+    "@material-symbols/svg-400": "0.51.0",
     "@tailwindcss/postcss": "4.3.5",
     "@zxing/browser": "0.2.1",
     "@zxing/library": "0.23.0",
