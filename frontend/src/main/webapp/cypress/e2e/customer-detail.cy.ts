@@ -1460,6 +1460,10 @@ describe('Customer Detail', () => {
       // `checkDialogAccessibility()` (which targets every open `mat-dialog-container`) applies
       // directly instead of needing to scope to the topmost one.
       cy.byTestId('notes-tab-label').click();
+      cy.byTestId('notes-tab-addnote-button').should('contain.text', 'Neue Notiz').click();
+      cy.byTestId('noteHint').should('be.visible');
+      cy.byTestId('cancelButton').click();
+      cy.get('tafel-add-note-dialog').should('not.exist');
       cy.get('[testid="notes-tab-panel"]').within(() => {
         cy.byTestId('note-editButton').first().click();
       });

@@ -360,6 +360,7 @@
                   <button testid="addnote-button" matButton="filled" class="button-success" (click)="openAddNoteDialog()"
                           matTooltip="Neue Notiz zu diesem Kunden erfassen" aria-label="Neue Notiz zu diesem Kunden erfassen">
                     <mat-icon svgIcon="add"></mat-icon>
+                    Neue Notiz
                   </button>
                 </div>
               </mat-card-header>
@@ -483,6 +484,13 @@
           </span>
         </ng-template>
         <div testid="notes-tab-panel" class="mt-2">
+          <div class="flex justify-end mb-2">
+            <button type="button" testid="notes-tab-addnote-button" matButton="filled" class="button-success" (click)="openAddNoteDialog()"
+                    matTooltip="Neue Notiz zu diesem Kunden erfassen">
+              <mat-icon svgIcon="add"></mat-icon>
+              Neue Notiz
+            </button>
+          </div>
           @if ((allNotesResponse()?.items?.length ?? 0) === 0) {
             <h3 class="tafel-h6" testid="notes-tab-empty-label">Keine Notiz vorhanden</h3>
           } @else {
