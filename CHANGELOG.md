@@ -3,6 +3,11 @@
 Diese Datei dokumentiert die nennenswerten Änderungen an Tafel Admin auf Deutsch, kurz und knapp gehalten. Jede neue Funktion oder Korrektur, die für Anwender:innen sichtbar ist, ergänzt hier einen Eintrag unter `## [Unreleased]`. Die Release-Pipeline übernimmt neu hinzugekommene Zeilen automatisch in die Release-Notes auf GitHub (siehe `release.yml` und CLAUDE.md, Abschnitt "Changelog").
 Jeder Eintrag ist eine einzelne, nicht umgebrochene Zeile, die mit `- ` beginnt - die Release-Pipeline erkennt einen neuen Changelog-Eintrag genau daran.
 ## [Unreleased]
+- Kunden → Detailansicht: Der Button zum Erfassen einer neuen Notiz ist jetzt mit "Neue Notiz" beschriftet und steht zusätzlich im Tab "Notizen", statt nur als grünes "+" bei "Aktuellste Notiz".
+- Kunden → Dokumente: Ist der Scanner-Ordner nicht erreichbar, ist die Quelle "Scanner" ausgegraut und es erscheint "Kein Scanner verfügbar", statt einen leeren Ordner anzuzeigen; sobald er wieder erreichbar ist, steht sie von selbst wieder zur Verfügung.
+- Support-Anfrage: Der mitgeschickte Screenshot zeigt die Seite wieder in der Schrift der Anwendung; Button-Beschriftungen erscheinen darin nicht mehr abgeschnitten oder in einer Serifenschrift.
+
+## [1.35.10] - 2026-11-15
 - Kunden: Das erste Stammdatenblatt, der erste Kundenausweis und die übrigen PDFs nach einem Update oder Neustart brauchen nicht mehr einige Sekunden, weil der Server das PDF-Erstellen schon beim Start vorbereitet.
 
 ## [1.35.7] - 2026-11-02

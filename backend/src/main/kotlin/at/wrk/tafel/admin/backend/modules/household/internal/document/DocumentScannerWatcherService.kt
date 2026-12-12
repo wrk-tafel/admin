@@ -30,7 +30,7 @@ class DocumentScannerWatcherService(
 ) {
 
     @Volatile
-    private var lastKnownListing: List<ScannerFileItem> = emptyList()
+    private var lastPublished: ScannerFileListResponse = ScannerFileListResponse(emptyList())
 
     @Volatile
     private var folderUnreachable = false
@@ -56,9 +56,9 @@ class DocumentScannerWatcherService(
      * The share is a network mount the application cannot repair, and the next tick tries again on
      * its own, so a listing that fails is logged once as a WARN when the folder becomes unreachable
      * and once at INFO when it is back - not as an ERROR with a stack trace per tick, which is what
-     * the scheduler's own error handler would make of it. Nothing is published meanwhile: the
-     * frontend keeps showing the last listing rather than an empty folder that makes the scans look
-     * gone.
+     * the scheduler's own error handler would make of it. The frontend is told once that the folder
+     * is not available (rather than shown an empty folder that makes the scans look gone), and gets
+     * the listing again as soon as the folder can be read.
      */
     @Scheduled(fixedDelay = 1, timeUnit = TimeUnit.SECONDS)
     fun pollForChanges() {
@@ -89,6 +89,7 @@ class DocumentScannerWatcherService(
             folderUnreachable = true
             logger.warn("Scanner folder is unreachable, retrying every second: {}", e.toString())
         }
+        publish(ScannerFileListResponse(items = emptyList(), available = false))
     }
 
     /**
@@ -120,10 +121,14 @@ class DocumentScannerWatcherService(
      */
     @Synchronized
     fun publishIfChanged() {
-        val current = scannerFileService.listFiles()
-        if (current != lastKnownListing) {
-            lastKnownListing = current
-            sseOutboxService.saveOutboxEntry(NOTIFICATION_NAME, ScannerFileListResponse(current))
+        publish(ScannerFileListResponse(scannerFileService.listFiles()))
+    }
+
+    @Synchronized
+    private fun publish(current: ScannerFileListResponse) {
+        if (current != lastPublished) {
+            lastPublished = current
+            sseOutboxService.saveOutboxEntry(NOTIFICATION_NAME, current)
         }
     }
 

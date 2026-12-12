@@ -23,18 +23,17 @@ export class ScreenshotService {
    */
   async capture(): Promise<string | null> {
     try {
-      const {toJpeg} = await import('html-to-image');
+      const {toJpeg, getFontEmbedCSS} = await import('html-to-image');
       const body = this.window.document.body;
       const pixelRatio = Math.min(1, MAX_WIDTH / (body.clientWidth || MAX_WIDTH));
+      const fontOptions = await this.fontOptions(() => getFontEmbedCSS(body));
 
       for (const quality of QUALITIES) {
         const dataUrl = await toJpeg(body, {
           quality,
           pixelRatio,
           backgroundColor: '#ffffff',
-          // A stylesheet the browser will not let us read (a font CDN, an extension) makes the
-          // whole capture throw otherwise - skipping it costs a little styling, not the screenshot.
-          skipFonts: true
+          ...fontOptions
         });
 
         if (dataUrl.length <= MAX_DATA_URL_LENGTH) {
@@ -46,6 +45,22 @@ export class ScreenshotService {
       return null;
     } catch {
       return null;
+    }
+  }
+
+  /**
+   * The page's own web fonts, embedded into the capture. Without them every label is drawn in the
+   * browser's fallback serif, which runs wider than Roboto - button labels then wrap and get cut off
+   * in the picture although they fit on the real screen. Collected once, not per quality attempt.
+   *
+   * A stylesheet the browser will not let us read (a font CDN, an extension) makes collecting them
+   * throw - then the capture goes without fonts, which costs a little fidelity, not the screenshot.
+   */
+  private async fontOptions(collect: () => Promise<string>): Promise<{ fontEmbedCSS: string } | { skipFonts: true }> {
+    try {
+      return {fontEmbedCSS: await collect()};
+    } catch {
+      return {skipFonts: true};
     }
   }
 }

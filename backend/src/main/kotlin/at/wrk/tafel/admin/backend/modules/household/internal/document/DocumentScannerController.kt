@@ -24,7 +24,7 @@ class DocumentScannerController(
 ) {
 
     @GetMapping
-    fun getScannerFiles(): ScannerFileListResponse = ScannerFileListResponse(items = scannerFileService.listFiles())
+    fun getScannerFiles(): ScannerFileListResponse = scannerFileService.listing()
 
     /**
      * One of the sensitive-handful reads recorded in `audit_log` (see issue #3180) - a scanned file

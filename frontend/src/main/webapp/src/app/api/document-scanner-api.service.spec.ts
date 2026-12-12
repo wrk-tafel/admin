@@ -30,7 +30,8 @@ describe('DocumentScannerApiService', () => {
 
   it('get scanner files', () => {
     const mockResponse: ScannerFilesResponse = {
-      items: [{fileName: 'scan1.pdf', displayName: 'Scan 1', sizeBytes: 100, modifiedAt: new Date()}]
+      items: [{fileName: 'scan1.pdf', displayName: 'Scan 1', sizeBytes: 100, modifiedAt: new Date()}],
+      available: true
     };
 
     apiService.getScannerFiles().subscribe((response) => {
@@ -43,7 +44,7 @@ describe('DocumentScannerApiService', () => {
   });
 
   it('listen for scanner file changes delegates to SseService', () => {
-    const mockResponse: ScannerFilesResponse = {items: []};
+    const mockResponse: ScannerFilesResponse = {items: [], available: true};
     sseServiceSpy.topic.mockReturnValue(of(mockResponse));
 
     apiService.listenForScannerFileChanges().subscribe((response) => {

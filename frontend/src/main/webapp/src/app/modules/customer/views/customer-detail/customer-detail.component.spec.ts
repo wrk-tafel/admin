@@ -967,6 +967,24 @@ describe('CustomerDetailComponent', () => {
     expect(component.selectedTabIndex()).toBe(2);
   });
 
+  it('offers a "Neue Notiz" button on the Notizen tab too', () => {
+    const fixture = TestBed.createComponent(CustomerDetailComponent);
+    fixture.componentRef.setInput('customerData', mockCustomer);
+    fixture.componentRef.setInput('customerNotesResponse', mockCustomerNotesResponse);
+    fixture.componentRef.setInput('customerDocumentsResponse', mockCustomerDocumentsResponse);
+    const component = fixture.componentInstance;
+    const openSpy = vi.spyOn(component, 'openAddNoteDialog').mockImplementation(() => undefined);
+    component.showAllNotes();
+    fixture.detectChanges();
+
+    const button = fixture.debugElement.query(By.css('[testid="notes-tab-addnote-button"]'));
+    expect(button).not.toBeNull();
+    expect(button.nativeElement.textContent).toContain('Neue Notiz');
+    button.nativeElement.click();
+
+    expect(openSpy).toHaveBeenCalled();
+  });
+
   it('getAllNotesPage fetches the requested page into the Notizen tab\'s own list', () => {
     const fixture = TestBed.createComponent(CustomerDetailComponent);
     fixture.componentRef.setInput('customerData', mockCustomer);

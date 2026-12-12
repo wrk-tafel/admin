@@ -5,7 +5,10 @@ import at.wrk.tafel.admin.backend.modules.base.exception.BusinessRuleException
 import at.wrk.tafel.admin.backend.modules.base.exception.NotFoundException
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Service
+import java.io.IOException
+import java.io.UncheckedIOException
 import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.time.LocalDateTime
@@ -36,6 +39,22 @@ class ScannerFileService(
      */
     fun isEnabled(): Boolean = tafelAdminProperties.scannerFolderAvailable
 
+    /**
+     * The folder's contents for the file picker, with `available = false` instead of an exception
+     * when the folder is missing or cannot be read.
+     */
+    fun listing(): ScannerFileListResponse = try {
+        ScannerFileListResponse(items = listFiles())
+    } catch (_: IOException) {
+        ScannerFileListResponse(items = emptyList(), available = false)
+    } catch (_: UncheckedIOException) {
+        ScannerFileListResponse(items = emptyList(), available = false)
+    }
+
+    /**
+     * Throws when the folder is missing or cannot be read: the scanner folder is a mount point for
+     * the NAS share, so a missing one means the share is not there (see [listing]).
+     */
     fun listFiles(): List<ScannerFileItem> {
         if (!isEnabled()) {
             return emptyList()
@@ -43,7 +62,7 @@ class ScannerFileService(
         val scannerPath = storageProperties.scannerPath ?: return emptyList()
         val scannerDir = Paths.get(scannerPath)
         if (!Files.isDirectory(scannerDir)) {
-            return emptyList()
+            throw NoSuchFileException(scannerPath, null, "scanner folder is missing or cannot be read")
         }
 
         val sortedPaths = Files.list(scannerDir).use { stream ->

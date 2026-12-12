@@ -10,7 +10,7 @@ import {FormsModule} from '@angular/forms';
 import {Subscription} from 'rxjs';
 import {MatIcon} from '@angular/material/icon';
 import {DocumentType, documentTypeLabel} from '../../../../api/customer-document-api.service';
-import {DocumentScannerApiService, ScannerFileItem} from '../../../../api/document-scanner-api.service';
+import {DocumentScannerApiService, ScannerFileItem, ScannerFilesResponse} from '../../../../api/document-scanner-api.service';
 import {ConfigApiService} from '../../../../api/config-api.service';
 import {registerSvgIcons} from '../../../../common/util/svg-icon.util';
 import visibilityIcon from '@material-symbols/svg-400/outlined/visibility-fill.svg';
@@ -54,6 +54,12 @@ export class UploadDocumentPanelComponent {
    * false too, which just falls back to the always-available file upload.
    */
   scannerEnabled = signal(false);
+  /**
+   * Whether the scanner folder can be read right now. A deployment can have one that is
+   * temporarily gone (the NAS share is not mounted or not answering): the source is then shown
+   * but disabled, with "Kein Scanner verfügbar", rather than as an empty folder.
+   */
+  scannerAvailable = signal(true);
 
   private configSubscription: Subscription | undefined;
 
@@ -69,12 +75,15 @@ export class UploadDocumentPanelComponent {
     });
     // Answers "does this deployment have a scanner folder?" before the source toggle is drawn, and
     // keeps answering it: the flag can be switched off (or on) in the backend's config file while
-    // this panel is open, so the toggle follows the stream rather than a single reply. The file
-    // listing and its own SSE stream stay lazy - both are only worth fetching once the user
-    // actually switches to the scanner source.
+    // this panel is open, so the toggle follows the stream rather than a single reply. Where there
+    // is a scanner folder, the listing and its SSE stream are read right away: they also say
+    // whether the folder can be read at the moment, which decides whether the source can be picked.
     this.configSubscription = this.configApiService.observeConfig().subscribe((config) => {
       const enabled = config?.scannerFolderEnabled ?? false;
       this.scannerEnabled.set(enabled);
+      if (enabled) {
+        this.watchScannerFolder();
+      }
 
       // The source the user is standing on can disappear underneath them, and the toggle that would
       // let them leave it disappears with it - so put them back on the file upload, which every
@@ -88,15 +97,33 @@ export class UploadDocumentPanelComponent {
 
   selectSource(source: DocumentSource) {
     this.source.set(source);
-    if (source === 'scanner' && !this.scannerSubscription) {
-      this.refreshScannerFiles();
-      this.scannerSubscription = this.documentScannerApiService.listenForScannerFileChanges()
-        .subscribe((response) => this.scannerFiles.set(response.items));
+    if (source === 'scanner') {
+      this.watchScannerFolder();
     }
   }
 
   refreshScannerFiles() {
-    this.documentScannerApiService.getScannerFiles().subscribe((response) => this.scannerFiles.set(response.items));
+    this.documentScannerApiService.getScannerFiles().subscribe((response) => this.applyScannerListing(response));
+  }
+
+  private watchScannerFolder() {
+    if (this.scannerSubscription) {
+      return;
+    }
+    this.refreshScannerFiles();
+    this.scannerSubscription = this.documentScannerApiService.listenForScannerFileChanges()
+      .subscribe((response) => this.applyScannerListing(response));
+  }
+
+  private applyScannerListing(response: ScannerFilesResponse) {
+    const available = response.available ?? true;
+    this.scannerFiles.set(response.items);
+    this.scannerAvailable.set(available);
+    // Same as when the feature is switched off: don't leave the user on a source they cannot use.
+    if (!available && this.source() === 'scanner') {
+      this.source.set('upload');
+      this.selectedScannerFileName.set(null);
+    }
   }
 
   scannerFileContentUrl(fileName: string): string {
@@ -155,9 +182,8 @@ export class UploadDocumentPanelComponent {
     this.selectedScannerFileName.set(null);
 
     // An import takes the file it imported out of the scanner folder, and the backend announces
-    // that on this panel's SSE stream. That stream is only opened when the scanner source is
-    // picked, though, and an import that is through before it has connected misses the
-    // announcement - after which nothing republishes the listing until the folder changes again,
+    // that on this panel's SSE stream. An import that is through before that stream has connected
+    // misses the announcement - after which nothing republishes the listing until the folder changes again,
     // leaving a file on screen that is no longer there. Re-reading it closes that gap for the one
     // browser that must not miss it: the one that just did the import.
     if (this.source() === 'scanner') {
