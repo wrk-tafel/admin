@@ -1,6 +1,17 @@
 @use '@angular/material' as mat;
 @import '@angular/material/prebuilt-themes/azure-blue.css';
 
+// The prebuilt theme names Roboto with no generic fallback, so wherever Roboto is unavailable (the
+// support request's page capture, a font that failed to load) Material text drops to the browser's
+// serif default and runs wider than the rest of the page - labels wrap and get cut off.
+html {
+  @each $role in display, headline, title, body, label {
+    @each $size in large, medium, small {
+      --mat-sys-#{$role}-#{$size}-font: Roboto, sans-serif;
+    }
+  }
+}
+
 // Smaller form fields
 @include mat.form-field-density(-4);
 

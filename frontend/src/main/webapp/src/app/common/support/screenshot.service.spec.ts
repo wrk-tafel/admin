@@ -2,7 +2,8 @@ import {TestBed} from '@angular/core/testing';
 import {ScreenshotService} from './screenshot.service';
 
 const toJpeg = vi.hoisted(() => vi.fn());
-vi.mock('html-to-image', () => ({toJpeg}));
+const getFontEmbedCSS = vi.hoisted(() => vi.fn());
+vi.mock('html-to-image', () => ({toJpeg, getFontEmbedCSS}));
 
 describe('ScreenshotService', () => {
   let service: ScreenshotService;
@@ -13,6 +14,8 @@ describe('ScreenshotService', () => {
 
   beforeEach(() => {
     toJpeg.mockReset();
+    getFontEmbedCSS.mockReset();
+    getFontEmbedCSS.mockResolvedValue('@font-face{font-family:Roboto}');
     TestBed.configureTestingModule({
       providers: [
         ScreenshotService,
@@ -31,8 +34,29 @@ describe('ScreenshotService', () => {
       quality: 0.7,
       pixelRatio: 0.5,
       backgroundColor: '#ffffff',
-      skipFonts: true
+      fontEmbedCSS: '@font-face{font-family:Roboto}'
     });
+  });
+
+  it('embeds the page fonts only once, even when it retries at a lower quality', async () => {
+    toJpeg
+      .mockResolvedValueOnce('x'.repeat(2_000_001))
+      .mockResolvedValueOnce('data:image/jpeg;base64,small');
+
+    await service.capture();
+
+    expect(getFontEmbedCSS).toHaveBeenCalledTimes(1);
+    expect(toJpeg.mock.calls[1][1].fontEmbedCSS).toBe('@font-face{font-family:Roboto}');
+  });
+
+  it('still captures, without fonts, when the page fonts cannot be read', async () => {
+    getFontEmbedCSS.mockRejectedValue(new Error('cross-origin stylesheet'));
+    toJpeg.mockResolvedValue('data:image/jpeg;base64,AAAA');
+
+    expect(await service.capture()).toBe('data:image/jpeg;base64,AAAA');
+
+    expect(toJpeg.mock.calls[0][1].skipFonts).toBe(true);
+    expect(toJpeg.mock.calls[0][1].fontEmbedCSS).toBeUndefined();
   });
 
   it('retries at a lower quality when the first capture is too large to send', async () => {
