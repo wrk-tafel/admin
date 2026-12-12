@@ -7,10 +7,13 @@
           <mat-chip class="route-chip" [class.route-chip-recorded]="route.recorded"
                     [attr.testid]="'recorded-route-chip-' + i"
                     [attr.aria-label]="route.name + (route.recorded ? ' erfasst' : ' ausstehend')">
-            @if (route.recorded) {
-              <mat-icon svgIcon="check" aria-hidden="true" class="!w-4 !h-4 mr-1"></mat-icon>
-            }
-            {{ route.name }}
+            <!-- inline-flex centres the icon on the text; inline, it sits on the baseline, too high -->
+            <span class="inline-flex items-center gap-1">
+              @if (route.recorded) {
+                <mat-icon svgIcon="check" aria-hidden="true" class="!w-4 !h-4 shrink-0"></mat-icon>
+              }
+              {{ route.name }}
+            </span>
           </mat-chip>
         }
       </mat-chip-set>
