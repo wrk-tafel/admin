@@ -6,7 +6,7 @@ spring-modulith = "2.2.0"
 # The Spring Cloud release train that matches the Spring Boot line above. Only spring-cloud-context
 # is used from it (see backend/build.gradle.kts), not the config server/client or the bus.
 spring-cloud = "2026.0.0"
-jackson = "3.3.0"
+jackson = "3.3.1"
 # Legacy Jackson 2.x line, pulled in transitively (jjwt-jackson, swagger-core-jakarta) alongside the Jackson 3.x
 # used directly by this project. Pinned separately to patch known CVEs in that transitive line: the fix for
 # CVE-2026-54515/CVE-2026-59889 landed in 2.21.5 and, separately, in 2.22.1 - a plain "use the newest available"
