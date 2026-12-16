@@ -56,6 +56,15 @@ object AuditScope {
     const val DISTRIBUTION_HOUSEHOLD_LIST_ENTITY_TYPE = "DistributionHouseholdList"
 
     /**
+     * Check-in's lookup of earlier goodwill packages ("Kulanzpakete") by a recipient's name - see
+     * `DistributionService.getGoodwillRecipientHistory`. Recorded so a run of lookups shows up in the
+     * access log and in breach detection like other reads of personal data. The business key is only
+     * the number of matches, never the name, so `audit_log` doesn't keep the name past the goodwill
+     * retention window.
+     */
+    const val GOODWILL_RECIPIENT_HISTORY_ENTITY_TYPE = "GoodwillRecipientHistory"
+
+    /**
      * An employee's data-takeout read - see
      * [at.wrk.tafel.admin.backend.modules.base.employee.internal.EmployeeExportService]. Shares its
      * string value with the [EmployeeEntity] entry in [auditedEntities] below, so the export's
@@ -234,6 +243,7 @@ object AuditScope {
                 USER_LOGIN_ENTITY_TYPE,
                 SCANNER_FILE_ENTITY_TYPE,
                 DISTRIBUTION_HOUSEHOLD_LIST_ENTITY_TYPE,
+                GOODWILL_RECIPIENT_HISTORY_ENTITY_TYPE,
                 EMPLOYEE_EXPORT_ENTITY_TYPE,
                 AUDIT_LOG_QUERY_ENTITY_TYPE,
                 HOUSEHOLDS_ABOVE_LIMIT_ENTITY_TYPE,

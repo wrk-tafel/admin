@@ -1136,6 +1136,17 @@ internal class DistributionServiceTest {
                 personCount = 2,
             ),
         )
+        verify {
+            auditLogWriter.record(
+                AuditLogWriter.PendingEntry(
+                    entityType = AuditScope.GOODWILL_RECIPIENT_HISTORY_ENTITY_TYPE,
+                    entityId = null,
+                    businessKey = "1 Treffer",
+                    operation = AuditOperation.READ,
+                    changedFields = emptyMap(),
+                ),
+            )
+        }
     }
 
     @Test

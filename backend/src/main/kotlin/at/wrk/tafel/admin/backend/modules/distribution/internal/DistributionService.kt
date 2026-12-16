@@ -279,8 +279,12 @@ class DistributionService(
      * Every earlier goodwill package of [recipient] still on record (the retention job forgets them
      * after a year), newest first - including one handed out in the running distribution. Matching is
      * described at [DistributionHouseholdRepository.findGoodwillPackagesOfRecipient].
+     *
+     * Not read-only: every lookup is recorded in `audit_log`
+     * ([AuditScope.GOODWILL_RECIPIENT_HISTORY_ENTITY_TYPE], keyed by the number of matches, not the
+     * name), and [AuditLogWriter.record] only takes effect in a read-write transaction.
      */
-    @Transactional(readOnly = true)
+    @Transactional
     fun getGoodwillRecipientHistory(recipient: GoodwillRecipient): GoodwillRecipientHistoryResponse {
         val items = distributionHouseholdRepository.findGoodwillPackagesOfRecipient(
             firstname = recipient.firstname.trim(),
@@ -296,6 +300,15 @@ class DistributionService(
                 personCount = it.goodwillPersonCount ?: 1,
             )
         }
+        auditLogWriter.record(
+            AuditLogWriter.PendingEntry(
+                entityType = AuditScope.GOODWILL_RECIPIENT_HISTORY_ENTITY_TYPE,
+                entityId = null,
+                businessKey = "${items.size} Treffer",
+                operation = AuditOperation.READ,
+                changedFields = emptyMap(),
+            ),
+        )
         return GoodwillRecipientHistoryResponse(items = items)
     }
 

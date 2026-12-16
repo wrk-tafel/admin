@@ -122,6 +122,7 @@ export const auditEntityTypeLabel: Record<string, string> = {
   UserLogin: 'Login',
   ScannerFile: 'Scanner-Datei',
   DistributionHouseholdList: 'Kundenliste (Ausgabe)',
+  GoodwillRecipientHistory: 'Kulanzpaket-Abfrage',
   Employee: 'Mitarbeiter',
   AuditLogQuery: 'Zugriffsprotokoll-Abfrage',
   HouseholdsAboveLimit: 'Kunden über Limit',

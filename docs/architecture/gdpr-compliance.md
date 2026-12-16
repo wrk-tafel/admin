@@ -1041,7 +1041,11 @@ here before" really was. These persons are not customers: they have signed no pr
 What the code does: only name and birth date, nothing else; never printed on the Kundenliste or shown
 on the ticket monitor; the lookup needs the exact last name plus first name or birth date and travels
 in a POST body, not a URL (G25); `distributions_households` is outside `AuditScope`, so the name does
-not land in `audit_log`; `GoodwillRecipientRetentionService` clears name and birth date one year
+not land in `audit_log`; every lookup is still recorded there as a `READ` of
+`GoodwillRecipientHistory` keyed by the number of matches (not the name), so a run of lookups shows
+in the "Zugriffsprotokoll" and counts towards breach detection (G11); the lookup returns the stored
+first name and birth date on purpose, since telling a differently spelled name from a different
+person is what it is for; `GoodwillRecipientRetentionService` clears name and birth date one year
 (`tafeladmin.goodwillDeletion.retentionTime`) after the distribution was started.
 
 What remains open: how the recipient is told about the recording (an Art. 13 notice at the desk, a
