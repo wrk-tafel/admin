@@ -1042,7 +1042,9 @@ What the code does: only name and birth date, nothing else; never printed on the
 on the ticket monitor; the lookup needs name and birth date and matches only the same birth date with a similar name or the same name with another birth date, and travels
 in a POST body, not a URL (G25); `distributions_households` is outside `AuditScope`, so the name does
 not land in `audit_log`; every lookup is still recorded there as a `READ` of
-`GoodwillRecipientHistory` keyed by the number of matches (not the name), so a run of lookups shows
+`GoodwillRecipientHistory` keyed by the number of matches and the customer numbers found (not the
+name); an earlier package or a registered customer found by the name alone comes without a birth
+date, since the caller didn't know it; so a run of lookups shows
 in the "Zugriffsprotokoll" and counts towards breach detection (G11); the lookup returns the stored
 first name and birth date on purpose, since telling a differently spelled name from a different
 person is what it is for; `GoodwillRecipientRetentionService` clears name and birth date one year

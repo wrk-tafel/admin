@@ -58,9 +58,9 @@ object AuditScope {
     /**
      * Check-in's lookup of earlier goodwill packages ("Kulanzpakete") by a recipient's name - see
      * `DistributionService.getGoodwillRecipientHistory`. Recorded so a run of lookups shows up in the
-     * access log and in breach detection like other reads of personal data. The business key is only
-     * the number of matches, never the name, so `audit_log` doesn't keep the name past the goodwill
-     * retention window.
+     * access log and in breach detection like other reads of personal data. The business key is the
+     * number of matching goodwill packages and the customer numbers found, never the name, so
+     * `audit_log` doesn't keep the name past the goodwill retention window.
      */
     const val GOODWILL_RECIPIENT_HISTORY_ENTITY_TYPE = "GoodwillRecipientHistory"
 

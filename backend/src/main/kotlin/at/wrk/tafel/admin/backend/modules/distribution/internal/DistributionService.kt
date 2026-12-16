@@ -290,8 +290,9 @@ class DistributionService(
      * [HouseholdRepository.findPersonsMatchingGoodwillRecipient].
      *
      * Not read-only: every lookup is recorded in `audit_log`
-     * ([AuditScope.GOODWILL_RECIPIENT_HISTORY_ENTITY_TYPE], keyed by the number of matches, not the
-     * name), and [AuditLogWriter.record] only takes effect in a read-write transaction.
+     * ([AuditScope.GOODWILL_RECIPIENT_HISTORY_ENTITY_TYPE], keyed by the number of matches and the
+     * customer numbers found, never the name), and [AuditLogWriter.record] only takes effect in a
+     * read-write transaction. A package or customer found by the name alone comes without a birth date.
      */
     @Transactional
     fun getGoodwillRecipientHistory(recipient: GoodwillRecipient): GoodwillRecipientHistoryResponse {
@@ -300,14 +301,16 @@ class DistributionService(
             lastname = recipient.lastname.trim(),
             birthDate = recipient.birthDate,
         ).map {
+            val match = goodwillMatchOf(exactName = it.exactName, sameBirthDate = it.sameBirthDate)
             GoodwillPackageItem(
                 distributionDate = it.distributionStartedAt.toLocalDate(),
                 ticketNumber = it.ticketNumber,
                 firstname = it.firstname,
                 lastname = it.lastname,
-                birthDate = it.birthDate,
+                // found by the name alone: the caller didn't know this birth date, so it isn't handed out
+                birthDate = it.birthDate.takeUnless { match == GoodwillPackageMatch.OTHER_BIRTH_DATE },
                 personCount = it.personCount ?: 1,
-                match = goodwillMatchOf(exactName = it.exactName, sameBirthDate = it.sameBirthDate),
+                match = match,
             )
         }
         val customers = householdRepository.findPersonsMatchingGoodwillRecipient(
@@ -315,22 +318,29 @@ class DistributionService(
             lastname = recipient.lastname.trim(),
             birthDate = recipient.birthDate,
         ).map {
+            val match = goodwillMatchOf(exactName = it.exactName, sameBirthDate = it.sameBirthDate)
             GoodwillCustomerMatchItem(
                 customerId = it.householdId,
                 firstname = it.firstname,
                 lastname = it.lastname,
-                birthDate = it.birthDate,
+                // Found by the name alone: the caller didn't know this birth date, so it isn't handed
+                // out - the customer number is enough to look the customer up at check-in.
+                birthDate = it.birthDate.takeUnless { match == GoodwillPackageMatch.OTHER_BIRTH_DATE },
                 mainPerson = it.mainPerson,
                 validUntil = it.validUntil,
                 locked = it.locked,
-                match = goodwillMatchOf(exactName = it.exactName, sameBirthDate = it.sameBirthDate),
+                match = match,
             )
         }
         auditLogWriter.record(
             AuditLogWriter.PendingEntry(
                 entityType = AuditScope.GOODWILL_RECIPIENT_HISTORY_ENTITY_TYPE,
                 entityId = null,
-                businessKey = "${items.size} Treffer, ${customers.size} Kunden",
+                // the customer numbers make a lookup traceable without keeping the name it was made with
+                businessKey = listOfNotNull(
+                    "${items.size} Treffer",
+                    customers.takeIf { it.isNotEmpty() }?.joinToString(", ", prefix = "Kunden: ") { it.customerId.toString() },
+                ).joinToString(", "),
                 operation = AuditOperation.READ,
                 changedFields = emptyMap(),
             ),

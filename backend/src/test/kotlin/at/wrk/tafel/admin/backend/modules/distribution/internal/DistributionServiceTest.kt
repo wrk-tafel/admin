@@ -1134,17 +1134,8 @@ internal class DistributionServiceTest {
         every {
             householdRepository.findPersonsMatchingGoodwillRecipient("Max", "Muster", LocalDate.of(1990, 5, 1))
         } returns listOf(
-            object : GoodwillCustomerMatchRow {
-                override val householdId = 4711L
-                override val firstname = "Max"
-                override val lastname = "Muster"
-                override val birthDate = LocalDate.of(1990, 5, 1)
-                override val mainPerson = false
-                override val validUntil = LocalDate.of(2027, 1, 31)
-                override val locked = true
-                override val exactName = false
-                override val sameBirthDate = true
-            },
+            customerRow(householdId = 4711L, exactName = false, sameBirthDate = true),
+            customerRow(householdId = 4712L, exactName = true, sameBirthDate = false),
         )
 
         val result = service.getGoodwillRecipientHistory(GoodwillRecipient(" Max", "Muster ", LocalDate.of(1990, 5, 1)))
@@ -1165,6 +1156,7 @@ internal class DistributionServiceTest {
             GoodwillPackageMatch.SIMILAR_NAME,
             GoodwillPackageMatch.OTHER_BIRTH_DATE,
         )
+        assertThat(result.items.map { it.birthDate }).containsExactly(LocalDate.of(1990, 5, 1), LocalDate.of(1990, 5, 1), null)
         assertThat(result.customers).containsExactly(
             GoodwillCustomerMatchItem(
                 customerId = 4711,
@@ -1176,13 +1168,24 @@ internal class DistributionServiceTest {
                 locked = true,
                 match = GoodwillPackageMatch.SIMILAR_NAME,
             ),
+            // found by the name alone - its birth date was not known to the caller, so it isn't shown
+            GoodwillCustomerMatchItem(
+                customerId = 4712,
+                firstname = "Max",
+                lastname = "Muster",
+                birthDate = null,
+                mainPerson = false,
+                validUntil = LocalDate.of(2027, 1, 31),
+                locked = true,
+                match = GoodwillPackageMatch.OTHER_BIRTH_DATE,
+            ),
         )
         verify {
             auditLogWriter.record(
                 AuditLogWriter.PendingEntry(
                     entityType = AuditScope.GOODWILL_RECIPIENT_HISTORY_ENTITY_TYPE,
                     entityId = null,
-                    businessKey = "3 Treffer, 1 Kunden",
+                    businessKey = "3 Treffer, Kunden: 4711, 4712",
                     operation = AuditOperation.READ,
                     changedFields = emptyMap(),
                 ),
@@ -1335,6 +1338,18 @@ internal class DistributionServiceTest {
     }
 
     private val testRecipient = GoodwillRecipient(firstname = "Max", lastname = "Muster", birthDate = LocalDate.of(1990, 5, 1))
+
+    private fun customerRow(householdId: Long, exactName: Boolean, sameBirthDate: Boolean) = object : GoodwillCustomerMatchRow {
+        override val householdId = householdId
+        override val firstname = "Max"
+        override val lastname = "Muster"
+        override val birthDate = LocalDate.of(1990, 5, 1)
+        override val mainPerson = false
+        override val validUntil = LocalDate.of(2027, 1, 31)
+        override val locked = true
+        override val exactName = exactName
+        override val sameBirthDate = sameBirthDate
+    }
 
     private fun matchRow(ticketNumber: Int, exactName: Boolean, sameBirthDate: Boolean) = object : GoodwillPackageMatchRow {
         override val distributionStartedAt = LocalDateTime.of(2026, 11, 3, 8, 0)
