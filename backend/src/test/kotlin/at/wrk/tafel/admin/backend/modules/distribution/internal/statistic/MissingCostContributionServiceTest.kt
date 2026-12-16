@@ -3,6 +3,7 @@ package at.wrk.tafel.admin.backend.modules.distribution.internal.statistic
 import at.wrk.tafel.admin.backend.database.common.lock.AdvisoryLockKey
 import at.wrk.tafel.admin.backend.database.common.lock.AdvisoryLockService
 import at.wrk.tafel.admin.backend.database.model.distribution.DistributionEntity
+import at.wrk.tafel.admin.backend.database.model.distribution.DistributionHouseholdEntity
 import at.wrk.tafel.admin.backend.database.model.household.HouseholdEntity
 import at.wrk.tafel.admin.backend.database.model.household.HouseholdRepository
 import at.wrk.tafel.admin.backend.database.model.staticdata.StaticValueEntity
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.data.repository.findByIdOrNull
 import java.math.BigDecimal
+import java.time.LocalDate
 
 @ExtendWith(MockKExtension::class)
 class MissingCostContributionServiceTest {
@@ -92,6 +94,51 @@ class MissingCostContributionServiceTest {
         verify(exactly = 2) {
             advisoryLockService.withLock(AdvisoryLockKey.PAY_COST_CONTRIBUTION, any<() -> Any?>())
         }
+    }
+
+    @Test
+    fun `a partial payment adds only the shortfall and an overpayment adds nothing`() {
+        val mockStaticValue = mockk<StaticValueEntity>().apply {
+            every { amount } returns BigDecimal("4")
+        }
+        every {
+            staticValueRepository.findSingleValueOfType(StaticValueType.COST_CONTRIBUTION, any())
+        } returns mockStaticValue
+
+        val partialHousehold = HouseholdEntity(householdId = 901, validUntil = LocalDate.now(), locked = false).apply {
+            id = 901
+            pendingCostContribution = BigDecimal("2")
+        }
+        val overpaidHousehold = HouseholdEntity(householdId = 902, validUntil = LocalDate.now(), locked = false).apply {
+            id = 902
+        }
+        val distribution = mockk<DistributionEntity>()
+        every { distribution.households } returns listOf(
+            DistributionHouseholdEntity(
+                distribution = distribution,
+                household = partialHousehold,
+                ticketNumber = 1,
+                processed = true,
+                costContributionPaid = false,
+                costContributionPaidAmount = BigDecimal("3"),
+            ),
+            DistributionHouseholdEntity(
+                distribution = distribution,
+                household = overpaidHousehold,
+                ticketNumber = 2,
+                processed = true,
+                costContributionPaid = false,
+                costContributionPaidAmount = BigDecimal("5"),
+            ),
+        )
+        every { householdRepository.findByIdOrNull(901L) } returns partialHousehold
+        every { householdRepository.save(any()) } returns mockk()
+
+        service.addMissingCostContributions(distribution)
+
+        assertThat(partialHousehold.pendingCostContribution).isEqualByComparingTo("3")
+        verify(exactly = 1) { householdRepository.save(any()) }
+        verify(exactly = 0) { householdRepository.findByIdOrNull(902L) }
     }
 
     @Test

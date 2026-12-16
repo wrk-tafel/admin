@@ -1614,6 +1614,66 @@ internal class DistributionServiceTest {
     }
 
     @Test
+    fun `close current ticket with a partial payment records the paid amount as unpaid`() {
+        val distribution = distributionWithTickets(count = 2)
+
+        val ticket = service.closeCurrentTicketAndGetNext(costContributionPaid = false, costContributionPaidAmount = BigDecimal("3"))
+
+        assertThat(ticket.ticketNumber).isEqualTo(2)
+        val closed = distribution.households.first()
+        assertThat(closed.processed).isTrue()
+        assertThat(closed.costContributionPaid).isFalse()
+        assertThat(closed.costContributionPaidAmount).isEqualByComparingTo("3")
+    }
+
+    @Test
+    fun `a partial payment reopened and re-decided as fully paid drops the partial amount`() {
+        val distribution = distributionWithTickets(count = 2)
+
+        service.closeCurrentTicketAndGetNext(costContributionPaid = false, costContributionPaidAmount = BigDecimal("3"))
+        service.reopenAndGetPreviousTicket()
+        service.closeCurrentTicketAndGetNext(costContributionPaid = true)
+
+        val closed = distribution.households.first()
+        assertThat(closed.costContributionPaid).isTrue()
+        assertThat(closed.costContributionPaidAmount).isNull()
+    }
+
+    @Test
+    fun `a partial payment reopened and re-closed by the forward arrow keeps the partial amount`() {
+        val distribution = distributionWithTickets(count = 2)
+
+        service.closeCurrentTicketAndGetNext(costContributionPaid = false, costContributionPaidAmount = BigDecimal("3"))
+        service.reopenAndGetPreviousTicket()
+        service.closeCurrentTicketAndGetNext(costContributionPaid = null)
+
+        assertThat(distribution.households.first().costContributionPaidAmount).isEqualByComparingTo("3")
+    }
+
+    @Test
+    fun `skipping a reopened partially paid ticket drops the partial amount`() {
+        val distribution = distributionWithTickets(count = 2)
+
+        service.closeCurrentTicketAndGetNext(costContributionPaid = false, costContributionPaidAmount = BigDecimal("3"))
+        service.reopenAndGetPreviousTicket()
+        service.skipCurrentTicketAndGetNext()
+
+        assertThat(distribution.households.first().costContributionPaidAmount).isNull()
+    }
+
+    @Test
+    fun `a partial amount without costContributionPaid false is rejected`() {
+        distributionWithTickets(count = 2)
+
+        assertThrows<BusinessRuleException> {
+            service.closeCurrentTicketAndGetNext(costContributionPaid = true, costContributionPaidAmount = BigDecimal("3"))
+        }
+        assertThrows<BusinessRuleException> {
+            service.closeCurrentTicketAndGetNext(costContributionPaid = null, costContributionPaidAmount = BigDecimal("3"))
+        }
+    }
+
+    @Test
     fun `household for a ticket number of the current distribution`() {
         distributionWithTickets(count = 2)
 

@@ -8,6 +8,7 @@ import jakarta.persistence.Entity
 import jakarta.persistence.JoinColumn
 import jakarta.persistence.ManyToOne
 import jakarta.persistence.Table
+import java.math.BigDecimal
 
 @Entity(name = "DistributionHousehold")
 @Table(name = "distributions_households")
@@ -25,6 +26,14 @@ class DistributionHouseholdEntity(
     var processed: Boolean = false,
     @Column(name = "cost_contribution_paid")
     var costContributionPaid: Boolean = true,
+    /**
+     * What the household paid when it could only pay part of the cost contribution. Only set while
+     * [costContributionPaid] is false (null there = nothing paid); closing the distribution then
+     * charges only the shortfall, see
+     * [at.wrk.tafel.admin.backend.modules.distribution.internal.statistic.MissingCostContributionService].
+     */
+    @Column(name = "cost_contribution_paid_amount")
+    var costContributionPaidAmount: BigDecimal? = null,
     /** Closed without being served - the household wasn't there. Only meaningful while [processed]. */
     @Column(name = "skipped")
     var skipped: Boolean = false,

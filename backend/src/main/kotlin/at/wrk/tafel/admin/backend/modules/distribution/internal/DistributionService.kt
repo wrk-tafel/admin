@@ -311,8 +311,20 @@ class DistributionService(
         return mapToTicketScreenTicket(getCurrentTicketNumber(), distribution)
     }
 
+    /**
+     * [costContributionPaidAmount] records a partial payment: what the household paid when it could
+     * only pay part of the cost contribution. It is only valid together with
+     * `costContributionPaid = false`, since the ticket still counts as unpaid - only the shortfall is
+     * charged when the distribution closes.
+     */
     @Transactional
-    fun closeCurrentTicketAndGetNext(costContributionPaid: Boolean?): TicketScreenTicketResponse {
+    fun closeCurrentTicketAndGetNext(
+        costContributionPaid: Boolean?,
+        costContributionPaidAmount: BigDecimal? = null,
+    ): TicketScreenTicketResponse {
+        if (costContributionPaidAmount != null && costContributionPaid != false) {
+            throw BusinessRuleException("Ein Teilbetrag kann nur bei einem nicht (vollständig) bezahlten Unkostenbeitrag erfasst werden!")
+        }
         val distribution = getCurrentDistribution() ?: throw ConflictException(ALREADY_CLOSED_MESSAGE)
 
         val distributionHouseholdEntity = getFirstUnprocessedDistributionHouseholdEntity(distribution)
@@ -322,6 +334,7 @@ class DistributionService(
             // keeps the decision recorded when it was originally processed.
             if (costContributionPaid != null) {
                 distributionHouseholdEntity.costContributionPaid = costContributionPaid
+                distributionHouseholdEntity.costContributionPaidAmount = costContributionPaidAmount
                 distributionHouseholdEntity.skipped = false
             }
             distributionHouseholdEntity.processed = true
@@ -375,6 +388,7 @@ class DistributionService(
 
         distributionHouseholdEntity.skipped = true
         distributionHouseholdEntity.costContributionPaid = true
+        distributionHouseholdEntity.costContributionPaidAmount = null
         // Through the same path as a served ticket, so the phase events and the queue counts treat a
         // skipped ticket exactly like one that was processed.
         return closeCurrentTicketAndGetNext(costContributionPaid = null)

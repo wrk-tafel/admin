@@ -112,6 +112,7 @@ class HouseholdExportService(
                     ticketNumber = it.ticketNumber,
                     processed = it.processed,
                     costContributionPaid = it.costContributionPaid,
+                    costContributionPaidAmount = it.costContributionPaidAmount,
                 )
             }
         val documents = documentRepository.findAllByHouseholdHouseholdIdOrderByCreatedAtDesc(householdId)
@@ -250,7 +251,10 @@ class HouseholdExportService(
             endedAt = it.distributionEndedAt?.format(DATE_TIME_FORMATTER).orDash(),
             ticketNumber = it.ticketNumber,
             processed = it.processed.yesNo(),
-            costContributionPaid = it.costContributionPaid.yesNo(),
+            costContributionPaid = it.costContributionPaidAmount
+                ?.takeIf { _ -> !it.costContributionPaid }
+                ?.let { amount -> "Teilweise (${amount.formatCurrency()})" }
+                ?: it.costContributionPaid.yesNo(),
         )
     }
 
@@ -376,4 +380,5 @@ data class HouseholdAttendance(
     val ticketNumber: Int,
     val processed: Boolean,
     val costContributionPaid: Boolean,
+    val costContributionPaidAmount: BigDecimal? = null,
 )

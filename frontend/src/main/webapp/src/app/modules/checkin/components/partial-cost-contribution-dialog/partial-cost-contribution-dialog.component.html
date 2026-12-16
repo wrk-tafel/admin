@@ -1,0 +1,17 @@
+<tafel-dialog testId="partial-cost-contribution-dialog" type="info" title="Unkostenbeitrag - teilweise bezahlt">
+  <!-- A form, so Enter in the field confirms like the button does. -->
+  <form tafel-dialog-content autocomplete="off" (submit)="$event.preventDefault(); confirm()">
+    <div class="mb-2">Der fehlende Rest wird nach Abschluss der Ausgabe als offener Unkostenbeitrag vorgemerkt.</div>
+    <mat-form-field class="w-full">
+      <mat-label>Bezahlter Betrag</mat-label>
+      <input testid="partial-amount-input" matInput type="number" min="0" step="0.5" name="amount" cdkFocusInitial
+             [ngModel]="amountInput()" (ngModelChange)="amountInput.set($event)">
+      <span matTextSuffix>€</span>
+    </mat-form-field>
+  </form>
+  <div tafel-dialog-actions>
+    <button testid="okButton" matButton="filled" (click)="confirm()"
+            [disabled]="!amountInput() || amountInput()! <= 0">Weiter</button>
+    <button testid="cancelButton" matButton="outlined" (click)="dialogRef.close()">Abbrechen</button>
+  </div>
+</tafel-dialog>
