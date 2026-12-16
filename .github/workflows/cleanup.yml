@@ -32,6 +32,48 @@ jobs:
               fi
             done
 
+  # The repository has 10 GB of Actions cache; past that GitHub evicts the least recently used
+  # entries, which tend to be setup-gradle's, and the next builds download from Maven Central
+  # until its rate limit fails them. Two kinds of entry are dead weight and go first:
+  # - those of a closed pull request: only that pull request's runs can read them;
+  # - superseded npm, Cypress and Trivy entries on main: a run restores only the entry matching
+  #   today's lockfile, Cypress version or date, so older ones are never read again.
+  # setup-gradle's entries on main are left alone: its per-job state entries refer to the shared
+  # dependency entries by key, so deleting one by age could leave a job without the files it needs.
+  delete-stale-caches:
+    runs-on: ubuntu-26.04
+    name: Delete stale Actions caches
+    permissions:
+      actions: write
+      pull-requests: read
+    steps:
+      - name: Delete caches of closed pull requests and superseded caches on main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: wrk-tafel/admin
+        run: |
+          gh cache list -R "$REPO" -L 1000 --json id,key,ref,createdAt \
+            --jq '.[] | [.id, .ref, .createdAt, .key] | @tsv' > /tmp/caches.tsv
+          gh pr list -R "$REPO" --state open -L 1000 --json number --jq '.[].number' > /tmp/open-prs.txt
+
+          # Closed pull requests.
+          while IFS=$'\t' read -r id ref created key; do
+            if [[ "$ref" =~ ^refs/pull/([0-9]+)/merge$ ]] && ! grep -qx "${BASH_REMATCH[1]}" /tmp/open-prs.txt; then
+              echo "Deleting $key ($ref, closed pull request)"
+              gh cache delete "$id" -R "$REPO" || true
+            fi
+          done < /tmp/caches.tsv
+
+          # On main, everything but the newest entry of each family.
+          for family in node-cache-Linux-x64-npm- cypress-Linux- cache-trivy-; do
+            awk -F'\t' -v f="$family" '$2 == "refs/heads/main" && index($4, f) == 1' /tmp/caches.tsv \
+              | sort -t $'\t' -k3,3 -r | tail -n +2 \
+              | while IFS=$'\t' read -r id ref created key; do
+                  echo "Deleting $key (superseded on main)"
+                  gh cache delete "$id" -R "$REPO" || true
+                done
+          done
+
   delete-package-versions:
     runs-on: ubuntu-26.04
     name: Delete old/unused package versions

@@ -136,8 +136,9 @@ class HouseholdMergeService(
             val rowsById = distributionRows.associateBy { it.id!! }
             val winners = plan.distributionFlagUpdates.map { (rowId, flags) ->
                 val row = rowsById.getValue(rowId)
-                row.processed = flags.first
-                row.costContributionPaid = flags.second
+                row.processed = flags.processed
+                row.costContributionPaid = flags.costContributionPaid
+                row.costContributionPaidAmount = flags.costContributionPaidAmount
                 row
             }
             distributionHouseholdRepository.saveAllAndFlush(winners)

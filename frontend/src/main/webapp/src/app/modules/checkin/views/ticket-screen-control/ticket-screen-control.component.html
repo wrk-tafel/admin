@@ -70,7 +70,14 @@
             Weiter (nicht bezahlt)
           </button>
         </div>
-        <div class="mt-4 flex justify-center">
+        <div class="mt-4 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-6">
+          <!-- The household could only pay part of the cost contribution: asks for the amount and
+               advances like "nicht bezahlt", but only the shortfall becomes pending debt. -->
+          <button testid="costcontribution-paid-partial-button" matButton (click)="showNextTicketPartiallyPaid()"
+                  [disabled]="isShowingNextTicket() || currentDistribution() === null">
+            <mat-icon svgIcon="euro"></mat-icon>
+            Weiter (teilweise bezahlt)
+          </button>
           <button testid="skip-ticket-button" matButton (click)="skipTicket()"
                   [disabled]="isShowingNextTicket() || currentDistribution() === null">
             <mat-icon svgIcon="skip_next"></mat-icon>
@@ -78,7 +85,7 @@
           </button>
         </div>
         <div class="mt-2 text-xs text-gray-500" testid="keyboard-shortcut-legend">
-          Tastenkürzel: <kbd>Enter</kbd> = bezahlt &middot; <kbd>N</kbd> = nicht bezahlt
+          Tastenkürzel: <kbd>Enter</kbd> = bezahlt &middot; <kbd>N</kbd> = nicht bezahlt &middot; <kbd>T</kbd> = teilweise bezahlt
         </div>
 
         @if (currentTicket()?.householdId) {

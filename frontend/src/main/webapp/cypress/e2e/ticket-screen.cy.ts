@@ -323,9 +323,12 @@ describe('TicketScreen', () => {
       cy.get('body').type('{enter}');
       // The preview monitor follows SSE and can show the next ticket before the request that
       // advanced it has returned - and the screen ignores the shortcuts while that request is in
-      // flight, so the next key press has to wait for it.
+      // flight, so the next key press has to wait for it. cy.wait() alone is not enough: it
+      // resolves once Cypress sees the response, which can be before the screen has processed it
+      // and cleared its in-flight flag. The "nicht bezahlt" button is disabled on that same flag.
       cy.wait('@showNext');
       assertTicketText('2');
+      cy.byTestId('costcontribution-paid-no-button').should('be.enabled');
 
       cy.get('body').type('n');
       assertTicketText('3');
@@ -384,6 +387,34 @@ describe('TicketScreen', () => {
       // doesn't leak into other specs (e.g. customer-search.cy.ts's "search by cost
       // contribution", which counts customers with debt)
       waitForPendingCostContributionThenReset(101);
+    });
+
+    it('a partial payment advances the ticket and leaves only the shortfall as debt', () => {
+      cy.createDummyCustomer().then((response) => {
+        const customerId = response.body.data.id!;
+        cy.request('PUT', `/api/households/${customerId}/cost-contribution`, {amount: 0});
+        cy.addCustomerToDistribution({customerId, ticketNumber: 99});
+        cy.byTestId('show-currentticket-button').click();
+
+        // Process the seeded tickets until the dummy customer's ticket is the current one.
+        assertTicketText('1');
+        cy.byTestId('costcontribution-paid-yes-button').click();
+        assertTicketText('2');
+        cy.byTestId('costcontribution-paid-yes-button').click();
+        assertTicketText('3');
+        cy.byTestId('costcontribution-paid-yes-button').click();
+        assertTicketText('99');
+
+        cy.byTestId('costcontribution-paid-partial-button').click();
+        cy.byTestId('partial-amount-input').type('3');
+        cy.byTestId('partial-cost-contribution-dialog').within(() => cy.byTestId('okButton').click());
+        assertTicketText('-');
+
+        cy.closeDistribution();
+
+        // The cost contribution is 4 € (R__00060), 3 € of it were paid.
+        waitForPendingCostContributionThenReset(customerId, 20, 1);
+      });
     });
 
   });
@@ -517,9 +548,12 @@ describe('TicketScreen', () => {
   // Mirrors cy.accrueCostContributionDebt's own polling (see cypress/support/commands.ts) - the
   // debt only appears once DistributionEndedEvent has been processed asynchronously after the
   // close request returns, so this needs to poll rather than reset immediately.
-  function waitForPendingCostContributionThenReset(householdId: number, attemptsLeft = 20): void {
+  function waitForPendingCostContributionThenReset(householdId: number, attemptsLeft = 20, expectedAmount?: number): void {
     cy.request('GET', `/api/households/${householdId}`).then((response) => {
       if ((response.body.pendingCostContribution ?? 0) > 0) {
+        if (expectedAmount !== undefined) {
+          expect(response.body.pendingCostContribution).to.equal(expectedAmount);
+        }
         cy.request('PUT', `/api/households/${householdId}/cost-contribution`, {amount: 0});
         return;
       }
@@ -527,7 +561,7 @@ describe('TicketScreen', () => {
         throw new Error(`Timed out waiting for household ${householdId} to accrue cost contribution debt`);
       }
       cy.wait(500);
-      waitForPendingCostContributionThenReset(householdId, attemptsLeft - 1);
+      waitForPendingCostContributionThenReset(householdId, attemptsLeft - 1, expectedAmount);
     });
   }
 

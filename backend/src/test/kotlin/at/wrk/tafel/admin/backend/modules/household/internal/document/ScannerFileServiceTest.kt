@@ -91,10 +91,28 @@ internal class ScannerFileServiceTest {
     }
 
     @Test
-    fun `listFiles returns empty list when the directory doesn't exist`() {
+    fun `listFiles throws when the directory doesn't exist`() {
         val service = serviceWithScannerPath(tempDir.resolve("does-not-exist").toString())
 
-        assertThat(service.listFiles()).isEmpty()
+        assertThrows<java.nio.file.NoSuchFileException> { service.listFiles() }
+    }
+
+    @Test
+    fun `listing reports the folder as not available when the directory doesn't exist`() {
+        val service = serviceWithScannerPath(tempDir.resolve("does-not-exist").toString())
+
+        assertThat(service.listing()).isEqualTo(ScannerFileListResponse(items = emptyList(), available = false))
+    }
+
+    @Test
+    fun `listing reports an existing folder as available`() {
+        Files.createFile(tempDir.resolve("scan.pdf"))
+        val service = serviceWithScannerPath(tempDir.toString())
+
+        val listing = service.listing()
+
+        assertThat(listing.available).isTrue()
+        assertThat(listing.items.map { it.fileName }).containsExactly("scan.pdf")
     }
 
     @Test

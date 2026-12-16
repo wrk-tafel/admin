@@ -6,6 +6,7 @@ import at.wrk.tafel.admin.backend.database.common.sseoutbox.SseOutboxService
 import at.wrk.tafel.admin.backend.modules.distribution.internal.DistributionService
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Positive
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.web.bind.annotation.*
 import java.math.BigDecimal
@@ -60,7 +61,7 @@ class DistributionTicketScreenController(
     @TafelActiveDistributionRequired
     @PreAuthorize("hasAuthority('CHECKIN')")
     fun showNextTicket(@Valid @RequestBody request: TicketScreenShowNextTicketRequest): TicketScreenTicketResponse {
-        val response = service.closeCurrentTicketAndGetNext(request.costContributionPaid)
+        val response = service.closeCurrentTicketAndGetNext(request.costContributionPaid, request.costContributionPaidAmount)
 
         saveToOutbox(text = TICKET_SCREEN_TITLE, value = response.ticketNumber?.toString())
         return response
@@ -103,6 +104,12 @@ data class TicketScreenShowNextTicketRequest(
      * show-previous without overwriting the decision made when it was originally processed.
      */
     val costContributionPaid: Boolean?,
+    /**
+     * The amount actually paid when the household could only pay part of the cost contribution -
+     * only together with `costContributionPaid = false`. Null for a fully paid or fully unpaid ticket.
+     */
+    @field:Positive
+    val costContributionPaidAmount: BigDecimal? = null,
 )
 
 @ExcludeFromTestCoverage

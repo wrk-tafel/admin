@@ -7,6 +7,7 @@ import io.mockk.impl.annotations.RelaxedMockK
 import io.mockk.junit5.MockKExtension
 import io.mockk.slot
 import io.mockk.verify
+import io.mockk.verifyOrder
 import net.javacrumbs.shedlock.core.LockConfiguration
 import net.javacrumbs.shedlock.core.LockingTaskExecutor
 import org.assertj.core.api.Assertions.assertThat
@@ -158,19 +159,20 @@ internal class DocumentScannerWatcherServiceTest {
     }
 
     @Test
-    fun `pollForChanges keeps the last listing while the scanner folder is unreachable`() {
+    fun `pollForChanges reports an unreachable scanner folder once, and the listing again when it is back`() {
         val files = listOf(ScannerFileItem(fileName = "scan1.pdf", displayName = "Scan 1", sizeBytes = 100, modifiedAt = LocalDateTime.now()))
+        val unreachable = UncheckedIOException(FileSystemException("/app/scanner-inbox: Host is down"))
         every { scannerFileService.isEnabled() } returns true
-        every { scannerFileService.listFiles() } returns files andThenThrows
-            UncheckedIOException(FileSystemException("/app/scanner-inbox: Host is down")) andThen files
+        every { scannerFileService.listFiles() } returns files andThenThrows unreachable andThenThrows unreachable andThen files
 
-        service.pollForChanges()
-        service.pollForChanges()
-        service.pollForChanges()
+        repeat(4) { service.pollForChanges() }
 
-        // Published once for the first listing; neither the outage nor the identical listing after it
-        // reaches the frontend.
-        verify(exactly = 1) { sseOutboxService.saveOutboxEntry(DocumentScannerWatcherService.NOTIFICATION_NAME, any()) }
+        verifyOrder {
+            sseOutboxService.saveOutboxEntry(DocumentScannerWatcherService.NOTIFICATION_NAME, ScannerFileListResponse(files))
+            sseOutboxService.saveOutboxEntry(DocumentScannerWatcherService.NOTIFICATION_NAME, ScannerFileListResponse(emptyList(), available = false))
+            sseOutboxService.saveOutboxEntry(DocumentScannerWatcherService.NOTIFICATION_NAME, ScannerFileListResponse(files))
+        }
+        verify(exactly = 3) { sseOutboxService.saveOutboxEntry(DocumentScannerWatcherService.NOTIFICATION_NAME, any()) }
     }
 
     /** The import's own caller is not the poll: a failure there still belongs to the request. */

@@ -104,7 +104,14 @@ export default defineConfig({
           fs.writeFileSync(path.join(scannerInboxDir, fileName), content);
           return null;
         },
+        // Empties the inbox but keeps the folder: a missing folder is what the backend reports as
+        // "no scanner available" (the NAS share is not there), which removeScannerInbox sets up.
         clearScannerInbox() {
+          fs.rmSync(scannerInboxDir, {recursive: true, force: true});
+          fs.mkdirSync(scannerInboxDir, {recursive: true});
+          return null;
+        },
+        removeScannerInbox() {
           fs.rmSync(scannerInboxDir, {recursive: true, force: true});
           return null;
         },

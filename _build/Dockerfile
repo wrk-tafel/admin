@@ -53,9 +53,13 @@ FROM amazoncorretto:27-alpine@sha256:2a1963f0f2748128ca5ca81cc9ea69f26f1af4be481
 # base image: Alpine's repo only carries the current build of each package, so pinning an exact version
 # here would eventually vanish from the index and break the build outright once Alpine ships the next
 # fix.
+# BUILD_DATE (the day, set by CI) is declared before the upgrade on purpose: a build arg in scope is
+# part of a RUN step's cache key, so the layer is rebuilt once a day. Without that, the CI build cache
+# (cache-from: type=gha) keeps serving the layer from the first build on this base digest, and the
+# upgrade never actually runs again.
+ARG BUILD_DATE=unknown
 RUN apk upgrade --no-cache
 ARG VERSION=dev
-ARG BUILD_DATE=unknown
 ENV TAFELADMIN_VERSION=$VERSION
 # The one place the process's time zone is named (ADR-0027): the JVM's default zone follows TZ, and
 # application.yml pins every database session to the same value. Change it with --build-arg TIMEZONE.

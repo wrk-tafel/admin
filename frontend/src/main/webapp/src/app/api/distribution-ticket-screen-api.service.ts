@@ -29,10 +29,13 @@ export class DistributionTicketScreenApiService {
   }
 
   /** `costContributionPaid: null` closes the current ticket while keeping the paid/unpaid decision
-   *  already recorded on it - used when re-advancing over a ticket reopened via showPreviousTicket(). */
-  showNextTicket(costContributionPaid: boolean | null): Observable<TicketScreenTicketResponse> {
+   *  already recorded on it - used when re-advancing over a ticket reopened via showPreviousTicket().
+   *  `costContributionPaidAmount` records a partial payment and goes with `costContributionPaid: false`:
+   *  only the shortfall is charged as pending when the distribution closes. */
+  showNextTicket(costContributionPaid: boolean | null, costContributionPaidAmount?: number): Observable<TicketScreenTicketResponse> {
     const request: TicketScreenShowNextTicketRequest = {
       costContributionPaid: costContributionPaid,
+      ...(costContributionPaidAmount !== undefined ? {costContributionPaidAmount} : {}),
     };
 
     return this.http.post<TicketScreenTicketResponse>('/distributions/ticket-screen/show-next', request);
@@ -52,6 +55,7 @@ export interface TicketScreenShowTextRequest {
 
 export interface TicketScreenShowNextTicketRequest {
   costContributionPaid: boolean | null;
+  costContributionPaidAmount?: number;
 }
 
 export interface TicketScreenTicketResponse {

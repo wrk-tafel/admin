@@ -4,8 +4,15 @@ Diese Datei dokumentiert die nennenswerten Änderungen an Tafel Admin auf Deutsc
 Jeder Eintrag ist eine einzelne, nicht umgebrochene Zeile, die mit `- ` beginnt - die Release-Pipeline erkennt einen neuen Changelog-Eintrag genau daran.
 ## [Unreleased]
 - Anmeldung: Neue Schaltfläche "Kulanzpaket" gibt Personen ohne Kundennummer (z. B. wenn die Unterlagen für die Aufnahme fehlen) ein Ticket mit Personenanzahl; es wird am Ticket-Monitor aufgerufen, steht auf der Kundenliste als "Kulanz" an seiner Ticket-Nummer und wird im Tagesreport und im Statistik-Export als Kulanzpakete gezählt.
+- Anmeldung → Ticket-Monitor - Steuerung: Mit "Weiter (teilweise bezahlt)" (Tastenkürzel T) lässt sich erfassen, dass ein Haushalt nur einen Teil des Unkostenbeitrags gezahlt hat (z. B. 3 € statt 4 €); nach Abschluss der Ausgabe wird nur der fehlende Rest als offener Unkostenbeitrag vorgemerkt.
 
-## [1.35.8] - 2026-11-07
+## [1.35.17] - 2026-12-12
+- Übersicht → Routenstatus: Das Häkchen bei erfassten Routen sitzt wieder mittig neben dem Routennamen statt etwas zu hoch.
+- Kunden → Detailansicht: Der Button zum Erfassen einer neuen Notiz ist jetzt mit "Neue Notiz" beschriftet und steht zusätzlich im Tab "Notizen", statt nur als grünes "+" bei "Aktuellste Notiz".
+- Kunden → Dokumente: Ist der Scanner-Ordner nicht erreichbar, ist die Quelle "Scanner" ausgegraut und es erscheint "Kein Scanner verfügbar", statt einen leeren Ordner anzuzeigen; sobald er wieder erreichbar ist, steht sie von selbst wieder zur Verfügung.
+- Support-Anfrage: Der mitgeschickte Screenshot zeigt die Seite wieder in der Schrift der Anwendung; Button-Beschriftungen erscheinen darin nicht mehr abgeschnitten oder in einer Serifenschrift.
+
+## [1.35.10] - 2026-11-15
 - Kunden: Das erste Stammdatenblatt, der erste Kundenausweis und die übrigen PDFs nach einem Update oder Neustart brauchen nicht mehr einige Sekunden, weil der Server das PDF-Erstellen schon beim Start vorbereitet.
 
 ## [1.35.7] - 2026-11-02

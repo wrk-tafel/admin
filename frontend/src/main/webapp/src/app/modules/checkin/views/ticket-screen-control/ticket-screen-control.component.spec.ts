@@ -24,6 +24,9 @@ import {
 import {
   EditCostContributionDialogComponent
 } from '../../../../common/components/edit-cost-contribution-dialog/edit-cost-contribution-dialog.component';
+import {
+  PartialCostContributionDialogComponent
+} from '../../components/partial-cost-contribution-dialog/partial-cost-contribution-dialog.component';
 import {provideTafelDateAdapter} from '../../../../common/date/tafel-date-adapter';
 
 const emptyTicket: TicketScreenTicketResponse = {ticketNumber: null, householdId: null, pendingCostContribution: null};
@@ -210,6 +213,26 @@ describe('TicketScreenControlComponent', () => {
     component.showNextTicket(false);
 
     expect(distributionTicketScreenApiService.showNextTicket).toHaveBeenCalledWith(false);
+  });
+
+  it('showNextTicketPartiallyPaid advances as unpaid with the amount entered in the dialog', () => {
+    const matDialog = TestBed.inject(MatDialog) as MockedObject<MatDialog>;
+    matDialog.open.mockReturnValue({afterClosed: () => of(3)} as any);
+    distributionTicketScreenApiService.showNextTicket.mockReturnValue(of(emptyTicket));
+    const component = TestBed.createComponent(TicketScreenControlComponent).componentInstance;
+
+    component.showNextTicketPartiallyPaid();
+
+    expect(matDialog.open).toHaveBeenCalledWith(PartialCostContributionDialogComponent);
+    expect(distributionTicketScreenApiService.showNextTicket).toHaveBeenCalledWith(false, 3);
+  });
+
+  it('showNextTicketPartiallyPaid keeps the ticket open when the dialog is cancelled', () => {
+    const component = TestBed.createComponent(TicketScreenControlComponent).componentInstance;
+
+    component.showNextTicketPartiallyPaid();
+
+    expect(distributionTicketScreenApiService.showNextTicket).not.toHaveBeenCalled();
   });
 
   it('skipTicket moves on to the next ticket without a paid/unpaid decision', () => {
@@ -540,6 +563,17 @@ describe('TicketScreenControlComponent', () => {
       component.handleKeyboardShortcut(keydown('n'));
 
       expect(distributionTicketScreenApiService.showNextTicket).toHaveBeenCalledWith(false);
+    });
+
+    it('"t" asks for a partial payment', () => {
+      const matDialog = TestBed.inject(MatDialog) as MockedObject<MatDialog>;
+      const fixture = TestBed.createComponent(TicketScreenControlComponent);
+      const component = fixture.componentInstance;
+      component.currentDistribution = signal({id: 1, startedAt: '', endedAt: null} as any);
+
+      component.handleKeyboardShortcut(keydown('t'));
+
+      expect(matDialog.open).toHaveBeenCalledWith(PartialCostContributionDialogComponent);
     });
 
     it('is ignored while a form field has focus, so typing is not hijacked', () => {

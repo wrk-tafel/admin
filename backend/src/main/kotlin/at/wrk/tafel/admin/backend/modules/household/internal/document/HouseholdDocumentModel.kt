@@ -75,6 +75,14 @@ data class ScannerFileItem(
 @ExcludeFromTestCoverage
 data class ScannerFileListResponse(
     val items: List<ScannerFileItem>,
+    /**
+     * False while the scanner folder is missing or cannot be read (the NAS share is not mounted
+     * or not answering), so the frontend can say "no scanner available" instead of showing an
+     * empty folder that makes the scans look gone. True whenever the folder could be listed,
+     * also while the feature is switched off (then [items] is empty and the frontend does not
+     * offer the scanner at all, see `ConfigController`).
+     */
+    val available: Boolean = true,
 )
 
 @ExcludeFromTestCoverage
