@@ -166,8 +166,8 @@ class DistributionTicketQueriesIT : TafelBaseIntegrationTest() {
 
     @Test
     fun `a goodwill package is stored without a household and counts its further persons`() {
-        distributionService.assignGoodwillTicket(ticketNumber = 50, personCount = 3, infantCount = 1, recipient = GoodwillRecipient("Max", "Muster"))
-        distributionService.assignGoodwillTicket(ticketNumber = 51, personCount = 1, infantCount = 0, recipient = GoodwillRecipient("Erika", "Muster"))
+        distributionService.assignGoodwillTicket(ticketNumber = 50, personCount = 3, infantCount = 1, recipient = GoodwillRecipient("Max", "Muster", LocalDate.of(1990, 5, 1)))
+        distributionService.assignGoodwillTicket(ticketNumber = 51, personCount = 1, infantCount = 0, recipient = GoodwillRecipient("Erika", "Muster", LocalDate.of(1985, 1, 2)))
         testEntityManager.flush()
         testEntityManager.clear()
 
@@ -208,29 +208,28 @@ class DistributionTicketQueriesIT : TafelBaseIntegrationTest() {
     }
 
     @Test
-    fun `finds the earlier goodwill packages of a recipient by name or birth date, newest first`() {
-        val earlier = persistEarlierGoodwillPackage(startedAt = LocalDateTime.now().minusWeeks(1), firstname = "Mohamed", birthDate = LocalDate.of(1990, 5, 1))
-        persistEarlierGoodwillPackage(startedAt = LocalDateTime.now().minusWeeks(2), firstname = "Anna", birthDate = null, lastname = "Andere")
-        distributionService.assignGoodwillTicket(
-            ticketNumber = 52,
-            personCount = 2,
-            infantCount = 0,
-            recipient = GoodwillRecipient("MOHAMMED", "muster", LocalDate.of(1990, 5, 1)),
-        )
+    fun `finds the earlier goodwill packages of a recipient, tolerating typos in the name or the birth date`() {
+        val birthDate = LocalDate.of(1990, 5, 1)
+        persistEarlierGoodwillPackage(LocalDateTime.now().minusWeeks(1), ticketNumber = 31, firstname = "Mohamed", lastname = "Muster", birthDate = birthDate)
+        persistEarlierGoodwillPackage(LocalDateTime.now().minusWeeks(2), ticketNumber = 32, firstname = "Muster", lastname = "Mohammed", birthDate = birthDate)
+        persistEarlierGoodwillPackage(LocalDateTime.now().minusWeeks(3), ticketNumber = 33, firstname = "Mohammed", lastname = "Muster", birthDate = LocalDate.of(1990, 1, 5))
+        // not the same person: another name with the same birth date, and a similar name with another birth date
+        persistEarlierGoodwillPackage(LocalDateTime.now().minusWeeks(4), ticketNumber = 34, firstname = "Anna", lastname = "Andere", birthDate = birthDate)
+        persistEarlierGoodwillPackage(LocalDateTime.now().minusWeeks(5), ticketNumber = 35, firstname = "Mohamed", lastname = "Muster", birthDate = LocalDate.of(1970, 1, 1))
         testEntityManager.flush()
         testEntityManager.clear()
 
-        val byBirthDate = repository.findGoodwillPackagesOfRecipient("Mohammed", "Muster", LocalDate.of(1990, 5, 1))
-        val byNameOnly = repository.findGoodwillPackagesOfRecipient("mohamed", "MUSTER", null)
+        val found = repository.findGoodwillPackagesOfRecipient("MOHAMMED", "muster", birthDate)
 
-        assertThat(byBirthDate.map { it.ticketNumber }).containsExactly(52, earlier.ticketNumber)
-        assertThat(byNameOnly.map { it.ticketNumber }).containsExactly(earlier.ticketNumber)
+        assertThat(found.map { it.ticketNumber }).containsExactly(31, 32, 33)
+        assertThat(found.map { it.exactName to it.sameBirthDate }).containsExactly(false to true, true to true, true to false)
+        assertThat(found.first().distributionStartedAt.toLocalDate()).isEqualTo(LocalDate.now().minusWeeks(1))
     }
 
     @Test
     fun `clearing the recipients forgets only the names of old distributions`() {
-        val old = persistEarlierGoodwillPackage(startedAt = LocalDateTime.now().minusYears(2), firstname = "Max", birthDate = LocalDate.of(1990, 5, 1))
-        distributionService.assignGoodwillTicket(ticketNumber = 53, personCount = 1, infantCount = 0, recipient = GoodwillRecipient("Max", "Muster"))
+        val old = persistEarlierGoodwillPackage(LocalDateTime.now().minusYears(2), ticketNumber = 30, firstname = "Max", lastname = "Muster", birthDate = LocalDate.of(1990, 5, 1))
+        distributionService.assignGoodwillTicket(ticketNumber = 53, personCount = 1, infantCount = 0, recipient = GoodwillRecipient("Max", "Muster", LocalDate.of(1990, 5, 1)))
         testEntityManager.flush()
 
         val cleared = repository.clearGoodwillRecipientsOfDistributionsStartedBefore(LocalDateTime.now().minusYears(1))
@@ -248,9 +247,10 @@ class DistributionTicketQueriesIT : TafelBaseIntegrationTest() {
 
     private fun persistEarlierGoodwillPackage(
         startedAt: LocalDateTime,
+        ticketNumber: Int,
         firstname: String,
-        birthDate: LocalDate?,
-        lastname: String = "Muster",
+        lastname: String,
+        birthDate: LocalDate,
     ): DistributionHouseholdEntity {
         val earlierDistribution = testEntityManager.persist(
             DistributionEntity(startedAt = startedAt, startedByUser = distribution.startedByUser).apply { endedAt = startedAt.plusHours(4) },
@@ -259,7 +259,7 @@ class DistributionTicketQueriesIT : TafelBaseIntegrationTest() {
             DistributionHouseholdEntity(
                 distribution = earlierDistribution,
                 household = null,
-                ticketNumber = 30,
+                ticketNumber = ticketNumber,
                 processed = true,
                 goodwill = true,
                 goodwillPersonCount = 2,

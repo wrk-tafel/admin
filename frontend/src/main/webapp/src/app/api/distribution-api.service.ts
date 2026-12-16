@@ -110,15 +110,15 @@ export interface GoodwillTicketRequest {
   infantCount: number;
   firstname: string;
   lastname: string;
-  /** `yyyy-MM-dd`, or `null` when unknown. */
-  birthDate: string | null;
+  /** `yyyy-MM-dd` */
+  birthDate: string;
 }
 
 export interface GoodwillRecipientSearchRequest {
   firstname: string;
   lastname: string;
-  /** `yyyy-MM-dd`, or `null` when unknown. */
-  birthDate: string | null;
+  /** `yyyy-MM-dd` */
+  birthDate: string;
 }
 
 export interface GoodwillRecipientHistoryResponse {
@@ -133,7 +133,14 @@ export interface GoodwillPackageItem {
   lastname: string | null;
   birthDate: string | null;
   personCount: number;
+  match: GoodwillPackageMatch;
 }
+
+/**
+ * How an earlier package matched: same name and birth date, a similar name (typo, other spelling,
+ * first and last name swapped) with the same birth date, or the same name with another birth date.
+ */
+export type GoodwillPackageMatch = 'SAME' | 'SIMILAR_NAME' | 'OTHER_BIRTH_DATE';
 
 export interface SaveDistributionStatisticRequest {
   employeeCount: number;

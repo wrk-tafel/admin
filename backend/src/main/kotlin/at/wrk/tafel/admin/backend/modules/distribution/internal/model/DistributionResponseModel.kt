@@ -3,6 +3,7 @@ package at.wrk.tafel.admin.backend.modules.distribution.internal.model
 import at.wrk.tafel.admin.backend.common.ExcludeFromTestCoverage
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.PastOrPresent
 import jakarta.validation.constraints.Positive
 import jakarta.validation.constraints.PositiveOrZero
@@ -42,7 +43,7 @@ data class AssignHouseholdRequest(
 
 /**
  * A goodwill package ("Kulanzpaket") - a ticket for persons who are not a registered household. The
- * recipient's name (and birth date, if known) is recorded so a later check-in can tell whether they
+ * recipient's name and birth date are recorded so a later check-in can tell whether they
  * already got one.
  */
 @ExcludeFromTestCoverage
@@ -61,8 +62,9 @@ data class GoodwillTicketRequest(
     @field:NotBlank
     @field:Size(max = 100)
     val lastname: String,
+    @field:NotNull
     @field:PastOrPresent
-    val birthDate: LocalDate? = null,
+    val birthDate: LocalDate?,
 )
 
 /** Who to look up earlier goodwill packages for - sent as a body so the name stays out of URLs and access logs. */
@@ -74,8 +76,9 @@ data class GoodwillRecipientSearchRequest(
     @field:NotBlank
     @field:Size(max = 100)
     val lastname: String,
+    @field:NotNull
     @field:PastOrPresent
-    val birthDate: LocalDate? = null,
+    val birthDate: LocalDate?,
 )
 
 @ExcludeFromTestCoverage
@@ -93,7 +96,20 @@ data class GoodwillPackageItem(
     val lastname: String?,
     val birthDate: LocalDate?,
     val personCount: Int,
+    /** How it matched - see `DistributionHouseholdRepository.findGoodwillPackagesOfRecipient`. */
+    val match: GoodwillPackageMatch,
 )
+
+enum class GoodwillPackageMatch {
+    /** Same name and birth date. */
+    SAME,
+
+    /** Same birth date, similar name - a typo, another spelling, or first and last name swapped. */
+    SIMILAR_NAME,
+
+    /** Same name, another birth date - perhaps a typo in the date. */
+    OTHER_BIRTH_DATE,
+}
 
 @ExcludeFromTestCoverage
 data class TicketNumberResponse(

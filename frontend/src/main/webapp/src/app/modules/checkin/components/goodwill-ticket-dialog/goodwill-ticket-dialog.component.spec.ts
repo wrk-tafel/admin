@@ -34,6 +34,7 @@ describe('GoodwillTicketDialogComponent', () => {
     const component = TestBed.createComponent(GoodwillTicketDialogComponent).componentInstance;
     component.firstname.set(' Max ');
     component.lastname.set('Muster');
+    component.birthDate.set(new Date(1990, 4, 1));
     return component;
   }
 
@@ -50,7 +51,6 @@ describe('GoodwillTicketDialogComponent', () => {
 
   it('closes with the goodwill package and its recipient once everything is given', () => {
     const component = createWithRecipient();
-    component.birthDate.set(new Date(1990, 4, 1));
     component.ticketNumber.set(12);
     component.personCount.set(3);
     component.infantCount.set(1);
@@ -72,6 +72,25 @@ describe('GoodwillTicketDialogComponent', () => {
 
     expect(component.valid()).toBe(false);
     expect(dialogRef.close).not.toHaveBeenCalled();
+  });
+
+  it('does not close without a birth date', () => {
+    const component = createWithRecipient();
+    component.birthDate.set(null);
+    component.ticketNumber.set(12);
+
+    component.confirm();
+
+    expect(component.valid()).toBe(false);
+    expect(dialogRef.close).not.toHaveBeenCalled();
+  });
+
+  it('labels an earlier package found under a similar name or another birth date', () => {
+    const component = TestBed.createComponent(GoodwillTicketDialogComponent).componentInstance;
+
+    expect(component.matchLabel.SAME).toBeNull();
+    expect(component.matchLabel.SIMILAR_NAME).toBe('ähnlicher Name');
+    expect(component.matchLabel.OTHER_BIRTH_DATE).toBe('anderes Geburtsdatum');
   });
 
   it('does not close with more infants than persons', () => {
@@ -103,25 +122,27 @@ describe('GoodwillTicketDialogComponent', () => {
     expect(component.valid()).toBe(false);
   });
 
-  it('looks up the earlier packages once both names are entered and typing paused', async () => {
+  it('looks up the earlier packages once names and birth date are entered and typing paused', async () => {
     vi.useFakeTimers();
     const earlier = {
-      distributionDate: '2026-12-10', ticketNumber: 4, firstname: 'Max', lastname: 'Muster', birthDate: null, personCount: 2
+      distributionDate: '2026-12-10', ticketNumber: 4, firstname: 'Max', lastname: 'Muster', birthDate: '1990-05-01', personCount: 2,
+      match: 'SAME' as const
     };
     distributionApiService.getGoodwillRecipientHistory.mockReturnValue(of({items: [earlier]}));
     const fixture = TestBed.createComponent(GoodwillTicketDialogComponent);
     const component = fixture.componentInstance;
     component.firstname.set('Max');
+    component.lastname.set('Muster ');
     fixture.detectChanges();
     await vi.advanceTimersByTimeAsync(RECIPIENT_LOOKUP_DEBOUNCE_MS);
     expect(distributionApiService.getGoodwillRecipientHistory).not.toHaveBeenCalled();
 
-    component.lastname.set('Muster ');
+    component.birthDate.set(new Date(1990, 4, 1));
     fixture.detectChanges();
     await vi.advanceTimersByTimeAsync(RECIPIENT_LOOKUP_DEBOUNCE_MS);
 
     expect(distributionApiService.getGoodwillRecipientHistory).toHaveBeenCalledExactlyOnceWith(
-      {firstname: 'Max', lastname: 'Muster', birthDate: null});
+      {firstname: 'Max', lastname: 'Muster', birthDate: '1990-05-01'});
     expect(component.earlierPackages()).toEqual([earlier]);
     expect(component.formatDate(earlier.distributionDate)).toBe('10.12.2026');
   });

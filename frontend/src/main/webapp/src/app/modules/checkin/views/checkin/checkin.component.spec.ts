@@ -966,7 +966,7 @@ describe('CheckinComponent', () => {
         distributionApiService.assignGoodwillTicket.mockReturnValue(of(undefined));
 
         component.openGoodwillTicketDialog();
-        const request = {ticketNumber: 12, personCount: 3, infantCount: 1, firstname: 'Max', lastname: 'Muster', birthDate: null};
+        const request = {ticketNumber: 12, personCount: 3, infantCount: 1, firstname: 'Max', lastname: 'Muster', birthDate: '1990-05-01'};
         dialogAfterClosed.next(request);
 
         expect(dialog.open).toHaveBeenCalledWith(GoodwillTicketDialogComponent);

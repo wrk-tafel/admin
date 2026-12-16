@@ -119,7 +119,7 @@ class DistributionController(
             recipient = GoodwillRecipient(
                 firstname = goodwillTicketRequest.firstname,
                 lastname = goodwillTicketRequest.lastname,
-                birthDate = goodwillTicketRequest.birthDate,
+                birthDate = goodwillTicketRequest.birthDate!!,
             ),
         )
 
@@ -138,7 +138,7 @@ class DistributionController(
         GoodwillRecipient(
             firstname = searchRequest.firstname,
             lastname = searchRequest.lastname,
-            birthDate = searchRequest.birthDate,
+            birthDate = searchRequest.birthDate!!,
         ),
     )
 

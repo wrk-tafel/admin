@@ -101,25 +101,49 @@ interface DistributionHouseholdRepository : JpaRepository<DistributionHouseholdE
 
     /**
      * Earlier goodwill packages of one recipient, newest first - check-in asks before handing out
-     * another one. Matches the last name, and either the first name or, when given, the birth date
-     * (case-insensitive, so a first name spelled differently on another day is still found through the
-     * birth date). Only rows whose name `GoodwillRecipientRetentionService` hasn't cleared yet can
-     * match.
+     * another one. A package matches when, on `household_duplicate_name_key` (first and last name,
+     * lower-cased, words sorted - the key the household duplicate check uses):
+     * - the birth date is the same and the name is similar - same `soundex`, Levenshtein distance
+     *   below 4, the "same person" rule of `HouseholdDuplicationService` - which catches a typo or a
+     *   different spelling of the name, or first and last name swapped; or
+     * - the name key is the same and the birth date differs - which catches a typo in the date.
+     * [GoodwillPackageMatchRow.exactName]/[GoodwillPackageMatchRow.sameBirthDate] say which one it
+     * was. Only rows whose name the retention job hasn't cleared yet can match. Native, since
+     * `soundex`/`levenshtein` have no JPQL equivalent; every parameter is cast, see
+     * `HouseholdDuplicationService` for why.
      */
     @Query(
-        """
-            select dh from DistributionHousehold dh join fetch dh.distribution d
+        value = """
+            select d.started_at as distributionStartedAt, dh.ticket_number as ticketNumber,
+                   dh.goodwill_firstname as firstname, dh.goodwill_lastname as lastname,
+                   dh.goodwill_birth_date as birthDate, dh.goodwill_person_count as personCount,
+                   household_duplicate_name_key(dh.goodwill_firstname, dh.goodwill_lastname)
+                       = household_duplicate_name_key(cast(:firstname as text), cast(:lastname as text)) as exactName,
+                   dh.goodwill_birth_date = cast(:birthDate as date) as sameBirthDate
+            from distributions_households dh
+                     join distributions d on d.id = dh.distribution_id
             where dh.goodwill = true
-              and lower(dh.goodwillLastname) = lower(:lastname)
-              and (lower(dh.goodwillFirstname) = lower(:firstname) or dh.goodwillBirthDate = :birthDate)
-            order by d.startedAt desc, dh.ticketNumber desc
+              and dh.goodwill_lastname is not null
+              and (
+                  (dh.goodwill_birth_date = cast(:birthDate as date)
+                      and soundex(household_duplicate_name_key(dh.goodwill_firstname, dh.goodwill_lastname))
+                          = soundex(household_duplicate_name_key(cast(:firstname as text), cast(:lastname as text)))
+                      and levenshtein(
+                              household_duplicate_name_key(dh.goodwill_firstname, dh.goodwill_lastname),
+                              household_duplicate_name_key(cast(:firstname as text), cast(:lastname as text))
+                          ) < 4)
+                  or household_duplicate_name_key(dh.goodwill_firstname, dh.goodwill_lastname)
+                      = household_duplicate_name_key(cast(:firstname as text), cast(:lastname as text))
+              )
+            order by d.started_at desc, dh.ticket_number desc
         """,
+        nativeQuery = true,
     )
     fun findGoodwillPackagesOfRecipient(
         @Param("firstname") firstname: String,
         @Param("lastname") lastname: String,
-        @Param("birthDate") birthDate: LocalDate?,
-    ): List<DistributionHouseholdEntity>
+        @Param("birthDate") birthDate: LocalDate,
+    ): List<GoodwillPackageMatchRow>
 
     /**
      * Forgets who received the goodwill packages of every distribution started before [cutoff] -

@@ -13,6 +13,7 @@ import {TafelAutofocusDirective} from '../../../../common/directive/tafel-autofo
 import {
   DistributionApiService,
   GoodwillPackageItem,
+  GoodwillPackageMatch,
   GoodwillRecipientSearchRequest,
   GoodwillTicketRequest
 } from '../../../../api/distribution-api.service';
@@ -25,8 +26,9 @@ export const RECIPIENT_LOOKUP_DEBOUNCE_MS = 400;
 /**
  * Asks for what a goodwill package ("Kulanzpaket") needs - who receives it, a ticket number and how
  * many persons it is for - and closes with the {@link GoodwillTicketRequest}, or with nothing when
- * cancelled. As soon as a first and last name are entered it shows the earlier packages that person
- * already got, so the desk can tell whether "I was here before" is true. The name is never printed or
+ * cancelled. As soon as name and birth date are entered it shows the earlier packages that person
+ * already got - also under a similar name or another birth date, which the backend matches like the
+ * household duplicate check - so the desk can tell whether "I was here before" is true. The name is never printed or
  * shown on the ticket monitor, and the backend forgets it after a year.
  */
 @Component({
@@ -54,15 +56,15 @@ export class GoodwillTicketDialogComponent {
 
   readonly tooManyInfants = computed(() => (this.infantCount() ?? 0) > (this.personCount() ?? 0));
 
-  /** Who to look up - `undefined` (no lookup) until both names are there. */
+  /** Who to look up - `undefined` (no lookup) until both names and a valid birth date are there. */
   private readonly recipient = computed<GoodwillRecipientSearchRequest | undefined>(() => {
     const firstname = this.firstname().trim();
     const lastname = this.lastname().trim();
-    if (!firstname || !lastname) {
+    const birthDate = this.birthDate();
+    if (!firstname || !lastname || !birthDate || birthDate > this.maxBirthDate) {
       return undefined;
     }
-    const birthDate = this.birthDate();
-    return {firstname, lastname, birthDate: birthDate ? formatIsoDate(birthDate) : null};
+    return {firstname, lastname, birthDate: formatIsoDate(birthDate)};
   });
 
   // A changed name cancels the pending stream, so the timer is what debounces the typing.
@@ -88,6 +90,12 @@ export class GoodwillTicketDialogComponent {
       isWholeNumber(infantCount) && infantCount >= 0 &&
       !this.tooManyInfants();
   });
+
+  readonly matchLabel: Record<GoodwillPackageMatch, string | null> = {
+    SAME: null,
+    SIMILAR_NAME: 'ähnlicher Name',
+    OTHER_BIRTH_DATE: 'anderes Geburtsdatum'
+  };
 
   formatDate(isoDate: string): string {
     return dayjs(isoDate).format('DD.MM.YYYY');

@@ -69,7 +69,7 @@ describe('DistributionApiService', () => {
 
   it('assign goodwill ticket', () => {
     apiService.assignGoodwillTicket({
-      ticketNumber: 7, personCount: 3, infantCount: 1, firstname: 'Max', lastname: 'Muster', birthDate: null
+      ticketNumber: 7, personCount: 3, infantCount: 1, firstname: 'Max', lastname: 'Muster', birthDate: '1990-05-01'
     }).subscribe();
 
     const req = httpMock.expectOne({method: 'POST', url: '/distributions/goodwill-tickets'});
@@ -77,7 +77,7 @@ describe('DistributionApiService', () => {
     httpMock.verify();
 
     expect(req.request.body).toEqual({
-      ticketNumber: 7, personCount: 3, infantCount: 1, firstname: 'Max', lastname: 'Muster', birthDate: null
+      ticketNumber: 7, personCount: 3, infantCount: 1, firstname: 'Max', lastname: 'Muster', birthDate: '1990-05-01'
     });
   });
 

@@ -16,8 +16,8 @@
         </mat-form-field>
       </div>
       <mat-form-field>
-        <mat-label>Geburtsdatum (optional)</mat-label>
-        <input testid="goodwillBirthDateInput" matInput placeholder="TT.MM.JJJJ" [matDatepicker]="birthDatePicker"
+        <mat-label>Geburtsdatum</mat-label>
+        <input testid="goodwillBirthDateInput" matInput required placeholder="TT.MM.JJJJ" [matDatepicker]="birthDatePicker"
                [max]="maxBirthDate" #birthDateModel="ngModel"
                [ngModel]="birthDate()" (ngModelChange)="birthDate.set($event)">
         <mat-datepicker-toggle matIconSuffix [for]="birthDatePicker"></mat-datepicker-toggle>
@@ -29,14 +29,16 @@
         }
       </mat-form-field>
 
-      <div role="status" class="mb-2">
+      <!-- Every form field reserves a line for its hint/error below it; the content here gets the same
+           mb-5 so the gap below matches the gap above. -->
+      <div role="status">
         @if (historyLoading()) {
-          <p testid="goodwillHistoryLoading" class="text-sm">Frühere Kulanzpakete werden gesucht ...</p>
+          <p testid="goodwillHistoryLoading" class="text-sm mb-5">Frühere Kulanzpakete werden gesucht ...</p>
         } @else if (earlierPackages(); as earlier) {
           @if (earlier.length === 0) {
-            <p testid="goodwillHistoryNone" class="text-sm">Noch kein Kulanzpaket an diese Person ausgegeben.</p>
+            <p testid="goodwillHistoryNone" class="text-sm mb-5">Noch kein Kulanzpaket an diese Person ausgegeben.</p>
           } @else {
-            <div testid="goodwillHistory" class="rounded border border-amber-500 bg-amber-50 p-2 text-sm">
+            <div testid="goodwillHistory" class="rounded border border-amber-500 bg-amber-50 p-2 text-sm mb-5">
               <p class="font-bold">Bereits {{ earlier.length }} {{ earlier.length === 1 ? 'Kulanzpaket' : 'Kulanzpakete' }} erhalten:</p>
               <ul class="list-disc pl-5">
                 @for (item of earlier; track $index) {
@@ -44,6 +46,9 @@
                     {{ formatDate(item.distributionDate) }} - Ticket {{ item.ticketNumber }}:
                     {{ item.firstname }} {{ item.lastname }}@if (item.birthDate) {, geb. {{ formatDate(item.birthDate) }}},
                     {{ item.personCount }} {{ item.personCount === 1 ? 'Person' : 'Personen' }}
+                    @if (matchLabel[item.match]; as label) {
+                      <span testid="goodwillHistoryMatch" class="italic">({{ label }})</span>
+                    }
                   </li>
                 }
               </ul>

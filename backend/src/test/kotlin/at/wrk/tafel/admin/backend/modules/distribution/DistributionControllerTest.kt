@@ -314,9 +314,11 @@ internal class DistributionControllerTest {
     @Test
     fun `goodwill recipient history`() {
         val history = GoodwillRecipientHistoryResponse(items = emptyList())
-        every { service.getGoodwillRecipientHistory(GoodwillRecipient("Max", "Muster", null)) } returns history
+        every { service.getGoodwillRecipientHistory(GoodwillRecipient("Max", "Muster", LocalDate.of(1990, 5, 1))) } returns history
 
-        val response = controller.getGoodwillRecipientHistory(GoodwillRecipientSearchRequest(firstname = "Max", lastname = "Muster"))
+        val response = controller.getGoodwillRecipientHistory(
+            GoodwillRecipientSearchRequest(firstname = "Max", lastname = "Muster", birthDate = LocalDate.of(1990, 5, 1)),
+        )
 
         assertThat(response).isEqualTo(history)
     }

@@ -405,6 +405,7 @@ describe('CheckIn', () => {
     cy.byTestId('okButton').should('be.disabled');
     cy.byTestId('goodwillFirstnameInput').type('Erika');
     cy.byTestId('goodwillLastnameInput').type(`Kulanz${Date.now()}`);
+    cy.byTestId('goodwillBirthDateInput').type('03.02.1980');
     cy.byTestId('goodwillHistoryNone').should('be.visible');
     cy.byTestId('goodwillInfantCountInput').clear().type('4');
     cy.byTestId('goodwillTooManyInfantsHint').should('be.visible');
@@ -430,6 +431,7 @@ describe('CheckIn', () => {
     cy.byTestId('goodwillTicketButton').click();
     cy.byTestId('goodwillFirstnameInput').type('Max');
     cy.byTestId('goodwillLastnameInput').type(`Kulanz${Date.now()}`);
+    cy.byTestId('goodwillBirthDateInput').type('03.02.1980');
     cy.byTestId('goodwillTicketNumberInput').type('21');
     cy.byTestId('goodwillPersonCountInput').clear().type('3');
     cy.byTestId('okButton').click();
@@ -439,22 +441,25 @@ describe('CheckIn', () => {
     assertDashboardPersonCount(3);
   });
 
-  it('goodwill package dialog shows the earlier packages of the same person', () => {
+  it('goodwill package dialog shows the earlier packages of the same person, also under a misspelled name', () => {
     const lastname = `Kulanz${Date.now()}`;
     cy.byTestId('goodwillTicketButton').click();
-    cy.byTestId('goodwillFirstnameInput').type('Max');
+    cy.byTestId('goodwillFirstnameInput').type('Mohamed');
     cy.byTestId('goodwillLastnameInput').type(lastname);
+    cy.byTestId('goodwillBirthDateInput').type('03.02.1980');
     cy.byTestId('goodwillHistoryNone').should('be.visible');
     cy.byTestId('goodwillTicketNumberInput').type('22');
     cy.byTestId('okButton').click();
     cy.get('.toast-message').should('be.visible').should('contain.text', 'Kulanzpaket → Ticket 22 ausgegeben.');
 
-    // the same person again, the name typed differently
+    // the same person again, the first name spelled differently
     cy.byTestId('goodwillTicketButton').click();
-    cy.byTestId('goodwillFirstnameInput').type('max');
+    cy.byTestId('goodwillFirstnameInput').type('Mohammed');
     cy.byTestId('goodwillLastnameInput').type(lastname.toUpperCase());
+    cy.byTestId('goodwillBirthDateInput').type('03.02.1980');
     cy.byTestId('goodwillHistory').should('be.visible').should('contain.text', 'Bereits 1 Kulanzpaket erhalten');
     cy.byTestId('goodwillHistoryItem').should('have.length', 1).should('contain.text', 'Ticket 22');
+    cy.byTestId('goodwillHistoryMatch').should('contain.text', 'ähnlicher Name');
     cy.checkDialogAccessibility();
     cy.byTestId('cancelButton').click();
   });

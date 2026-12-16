@@ -91,7 +91,7 @@ describe('TicketScreen', () => {
   it('calls a goodwill package like any ticket and labels it instead of a household', () => {
     cy.createDistribution();
     cy.request('POST', '/api/distributions/goodwill-tickets', {
-      ticketNumber: 1, personCount: 2, infantCount: 0, firstname: 'Erika', lastname: 'Kulanz', birthDate: null
+      ticketNumber: 1, personCount: 2, infantCount: 0, firstname: 'Erika', lastname: 'Kulanz', birthDate: '1980-02-03'
     });
     cy.addCustomerToDistribution({customerId: 100, ticketNumber: 2});
     cy.visit('/anmeldung/ticketmonitor-steuerung');

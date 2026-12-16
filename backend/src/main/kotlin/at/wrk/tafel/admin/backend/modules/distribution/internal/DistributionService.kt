@@ -26,6 +26,7 @@ import at.wrk.tafel.admin.backend.modules.distribution.internal.model.Distributi
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.DistributionItem
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.DistributionUpdateResponse
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillPackageItem
+import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillPackageMatch
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillRecipient
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillRecipientHistoryResponse
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.HouseholdListItem
@@ -292,12 +293,17 @@ class DistributionService(
             birthDate = recipient.birthDate,
         ).map {
             GoodwillPackageItem(
-                distributionDate = it.distribution.startedAt.toLocalDate(),
+                distributionDate = it.distributionStartedAt.toLocalDate(),
                 ticketNumber = it.ticketNumber,
-                firstname = it.goodwillFirstname,
-                lastname = it.goodwillLastname,
-                birthDate = it.goodwillBirthDate,
-                personCount = it.goodwillPersonCount ?: 1,
+                firstname = it.firstname,
+                lastname = it.lastname,
+                birthDate = it.birthDate,
+                personCount = it.personCount ?: 1,
+                match = when {
+                    it.sameBirthDate != true -> GoodwillPackageMatch.OTHER_BIRTH_DATE
+                    it.exactName -> GoodwillPackageMatch.SAME
+                    else -> GoodwillPackageMatch.SIMILAR_NAME
+                },
             )
         }
         auditLogWriter.record(

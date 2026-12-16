@@ -36,10 +36,9 @@ block over the actually-open one from another's.
   A ticket can also be a **goodwill package** ("Kulanzpaket", `goodwill`): handed to persons who are
   not a registered household, so `household` is `null` and the row records
   `goodwillPersonCount`/`goodwillInfantCount` plus the recipient's `goodwillFirstname`/
-  `goodwillLastname` and optional `goodwillBirthDate` (`ck_distributions_households_goodwill` allows
+  `goodwillLastname` and `goodwillBirthDate` (required on hand-out, nullable once retention cleared it) (`ck_distributions_households_goodwill` allows
   exactly one of the two shapes). The recipient is there only so check-in can see earlier packages
-  of the same person (`getGoodwillRecipientHistory`, matching the last name plus the first name or the
-  birth date); it is never printed or shown on the ticket monitor, and `GoodwillRecipientRetentionService`
+  of the same person (`getGoodwillRecipientHistory`, matched like the household duplicate check: same birth date and a similar name by `soundex`/Levenshtein on `household_duplicate_name_key`, or the same name with another birth date); it is never printed or shown on the ticket monitor, and `GoodwillRecipientRetentionService`
   clears it once the distribution is older than `tafeladmin.goodwillDeletion.retentionTime` (1 year). It is queued, called and listed on the Kundenliste like any ticket, but
   owes no cost contribution and has no demographics: the closing statistics count it separately
   (`countGoodwillPackages`/`countGoodwillPersons`) rather than as a household. Anything reading

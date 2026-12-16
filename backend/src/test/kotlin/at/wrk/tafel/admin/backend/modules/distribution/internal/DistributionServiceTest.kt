@@ -9,6 +9,7 @@ import at.wrk.tafel.admin.backend.database.common.lock.AdvisoryLockKey
 import at.wrk.tafel.admin.backend.database.common.lock.AdvisoryLockService
 import at.wrk.tafel.admin.backend.database.model.auth.UserRepository
 import at.wrk.tafel.admin.backend.database.model.distribution.*
+import at.wrk.tafel.admin.backend.database.model.distribution.GoodwillPackageMatchRow
 import at.wrk.tafel.admin.backend.database.model.household.HouseholdEntity
 import at.wrk.tafel.admin.backend.database.model.household.HouseholdRepository
 import at.wrk.tafel.admin.backend.database.model.logistics.FoodCollectionEntity
@@ -27,6 +28,7 @@ import at.wrk.tafel.admin.backend.modules.distribution.events.FoodHandoutStarted
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.DistributionItem
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.DistributionUpdateResponse
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillPackageItem
+import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillPackageMatch
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillRecipient
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.HouseholdListItem
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.HouseholdListPdfModel
@@ -1107,7 +1109,7 @@ internal class DistributionServiceTest {
     @Test
     fun `assign goodwill ticket refuses a blank name`() {
         val exception = assertThrows<BusinessRuleException> {
-            service.assignGoodwillTicket(ticketNumber = 1, personCount = 1, infantCount = 0, recipient = GoodwillRecipient("  ", "Muster"))
+            service.assignGoodwillTicket(ticketNumber = 1, personCount = 1, infantCount = 0, recipient = GoodwillRecipient("  ", "Muster", LocalDate.of(1990, 5, 1)))
         }
 
         assertThat(exception.body.detail).isEqualTo("Vor- und Nachname sind für ein Kulanzpaket erforderlich!")
@@ -1116,17 +1118,17 @@ internal class DistributionServiceTest {
 
     @Test
     fun `goodwill recipient history lists the earlier packages found by trimmed name`() {
-        val earlierDistribution = DistributionEntity(startedAt = LocalDateTime.of(2026, 11, 3, 8, 0), startedByUser = testUserEntity).apply { id = 7 }
-        val earlier = goodwillTicket(earlierDistribution, ticketNumber = 12, personCount = 2).apply {
-            goodwillFirstname = "Max"
-            goodwillLastname = "Muster"
-            goodwillBirthDate = LocalDate.of(1990, 5, 1)
-        }
-        every { distributionHouseholdRepository.findGoodwillPackagesOfRecipient("Max", "Muster", null) } returns listOf(earlier)
+        every {
+            distributionHouseholdRepository.findGoodwillPackagesOfRecipient("Max", "Muster", LocalDate.of(1990, 5, 1))
+        } returns listOf(
+            matchRow(ticketNumber = 12, exactName = true, sameBirthDate = true),
+            matchRow(ticketNumber = 11, exactName = false, sameBirthDate = true),
+            matchRow(ticketNumber = 10, exactName = true, sameBirthDate = false),
+        )
 
-        val result = service.getGoodwillRecipientHistory(GoodwillRecipient(" Max", "Muster "))
+        val result = service.getGoodwillRecipientHistory(GoodwillRecipient(" Max", "Muster ", LocalDate.of(1990, 5, 1)))
 
-        assertThat(result.items).containsExactly(
+        assertThat(result.items.first()).isEqualTo(
             GoodwillPackageItem(
                 distributionDate = LocalDate.of(2026, 11, 3),
                 ticketNumber = 12,
@@ -1134,14 +1136,20 @@ internal class DistributionServiceTest {
                 lastname = "Muster",
                 birthDate = LocalDate.of(1990, 5, 1),
                 personCount = 2,
+                match = GoodwillPackageMatch.SAME,
             ),
+        )
+        assertThat(result.items.map { it.match }).containsExactly(
+            GoodwillPackageMatch.SAME,
+            GoodwillPackageMatch.SIMILAR_NAME,
+            GoodwillPackageMatch.OTHER_BIRTH_DATE,
         )
         verify {
             auditLogWriter.record(
                 AuditLogWriter.PendingEntry(
                     entityType = AuditScope.GOODWILL_RECIPIENT_HISTORY_ENTITY_TYPE,
                     entityId = null,
-                    businessKey = "1 Treffer",
+                    businessKey = "3 Treffer",
                     operation = AuditOperation.READ,
                     changedFields = emptyMap(),
                 ),
@@ -1240,7 +1248,18 @@ internal class DistributionServiceTest {
         assertThat(service.getHouseholdIdForTicketNumber(5)).isNull()
     }
 
-    private val testRecipient = GoodwillRecipient(firstname = "Max", lastname = "Muster")
+    private val testRecipient = GoodwillRecipient(firstname = "Max", lastname = "Muster", birthDate = LocalDate.of(1990, 5, 1))
+
+    private fun matchRow(ticketNumber: Int, exactName: Boolean, sameBirthDate: Boolean) = object : GoodwillPackageMatchRow {
+        override val distributionStartedAt = LocalDateTime.of(2026, 11, 3, 8, 0)
+        override val ticketNumber = ticketNumber
+        override val firstname = "Max"
+        override val lastname = "Muster"
+        override val birthDate = LocalDate.of(1990, 5, 1)
+        override val personCount = 2
+        override val exactName = exactName
+        override val sameBirthDate = sameBirthDate
+    }
 
     private fun goodwillTicket(
         distribution: DistributionEntity,
