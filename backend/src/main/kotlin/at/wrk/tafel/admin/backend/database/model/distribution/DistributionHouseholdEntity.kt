@@ -9,11 +9,14 @@ import jakarta.persistence.JoinColumn
 import jakarta.persistence.ManyToOne
 import jakarta.persistence.Table
 import java.math.BigDecimal
+import java.time.LocalDate
 
 /**
  * One ticket of a distribution. Usually it belongs to a [household]; a goodwill package
- * ("Kulanzpaket", [goodwill]) belongs to none and records only the persons it is for
- * (`ck_distributions_households_goodwill` enforces exactly one of the two shapes).
+ * ("Kulanzpaket", [goodwill]) belongs to none and records the persons it is for and who received it
+ * (`ck_distributions_households_goodwill` enforces exactly one of the two shapes). The recipient's
+ * name is cleared by `GoodwillRecipientRetentionService` once the distribution is old enough, so it is
+ * nullable even on a goodwill package.
  */
 @Entity(name = "DistributionHousehold")
 @Table(name = "distributions_households")
@@ -48,4 +51,10 @@ class DistributionHouseholdEntity(
     var goodwillPersonCount: Int? = null,
     @Column(name = "goodwill_infant_count")
     var goodwillInfantCount: Int? = null,
+    @Column(name = "goodwill_firstname")
+    var goodwillFirstname: String? = null,
+    @Column(name = "goodwill_lastname")
+    var goodwillLastname: String? = null,
+    @Column(name = "goodwill_birth_date")
+    var goodwillBirthDate: LocalDate? = null,
 ) : BaseChangeTrackingEntity()

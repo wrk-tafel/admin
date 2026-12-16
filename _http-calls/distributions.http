@@ -27,7 +27,20 @@ Content-Type: application/json
 {
   "ticketNumber": 101,
   "personCount": 3,
-  "infantCount": 1
+  "infantCount": 1,
+  "firstname": "Max",
+  "lastname": "Muster",
+  "birthDate": "1990-05-01"
+}
+
+### Earlier goodwill packages of one person (name in the body, not the URL)
+POST {{baseApiPath}}/distributions/goodwill-tickets/recipient-history
+Content-Type: application/json
+
+{
+  "firstname": "Max",
+  "lastname": "Muster",
+  "birthDate": null
 }
 
 ### Take back a goodwill package that hasn't been called yet

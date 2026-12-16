@@ -147,6 +147,7 @@ export class TicketScreenControlComponent {
    * form field or a focusable control (button/link/toggle) has focus - so typing the start time or
    * an amount in a dialog isn't hijacked, and Enter/N on a focused button/toggle only trigger that
    * control - or while a dialog is open, and gated by the same conditions as the buttons themselves.
+   * A goodwill package owes nothing, so only Enter ("Weiter") applies to it.
    */
   @HostListener('document:keydown', ['$event'])
   handleKeyboardShortcut(event: KeyboardEvent) {
@@ -170,6 +171,8 @@ export class TicketScreenControlComponent {
     if (event.key === 'Enter') {
       event.preventDefault();
       this.showNextTicket(true);
+    } else if (this.currentTicket()?.goodwill) {
+      return;
     } else if (event.key === 'n' || event.key === 'N') {
       event.preventDefault();
       this.showNextTicket(false);

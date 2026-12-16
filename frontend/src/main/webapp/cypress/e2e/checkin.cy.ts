@@ -401,6 +401,11 @@ describe('CheckIn', () => {
 
     cy.byTestId('goodwillTicketNumberInput').type('20');
     cy.byTestId('goodwillPersonCountInput').clear().type('3');
+    // without a name there is nothing to recognise the person by next time
+    cy.byTestId('okButton').should('be.disabled');
+    cy.byTestId('goodwillFirstnameInput').type('Erika');
+    cy.byTestId('goodwillLastnameInput').type(`Kulanz${Date.now()}`);
+    cy.byTestId('goodwillHistoryNone').should('be.visible');
     cy.byTestId('goodwillInfantCountInput').clear().type('4');
     cy.byTestId('goodwillTooManyInfantsHint').should('be.visible');
     cy.byTestId('okButton').should('be.disabled');
@@ -423,6 +428,8 @@ describe('CheckIn', () => {
 
   it('goodwill package counts as a ticket with its persons on the dashboard', () => {
     cy.byTestId('goodwillTicketButton').click();
+    cy.byTestId('goodwillFirstnameInput').type('Max');
+    cy.byTestId('goodwillLastnameInput').type(`Kulanz${Date.now()}`);
     cy.byTestId('goodwillTicketNumberInput').type('21');
     cy.byTestId('goodwillPersonCountInput').clear().type('3');
     cy.byTestId('okButton').click();
@@ -430,6 +437,26 @@ describe('CheckIn', () => {
 
     assertDashboardCustomerCount(1);
     assertDashboardPersonCount(3);
+  });
+
+  it('goodwill package dialog shows the earlier packages of the same person', () => {
+    const lastname = `Kulanz${Date.now()}`;
+    cy.byTestId('goodwillTicketButton').click();
+    cy.byTestId('goodwillFirstnameInput').type('Max');
+    cy.byTestId('goodwillLastnameInput').type(lastname);
+    cy.byTestId('goodwillHistoryNone').should('be.visible');
+    cy.byTestId('goodwillTicketNumberInput').type('22');
+    cy.byTestId('okButton').click();
+    cy.get('.toast-message').should('be.visible').should('contain.text', 'Kulanzpaket → Ticket 22 ausgegeben.');
+
+    // the same person again, the name typed differently
+    cy.byTestId('goodwillTicketButton').click();
+    cy.byTestId('goodwillFirstnameInput').type('max');
+    cy.byTestId('goodwillLastnameInput').type(lastname.toUpperCase());
+    cy.byTestId('goodwillHistory').should('be.visible').should('contain.text', 'Bereits 1 Kulanzpaket erhalten');
+    cy.byTestId('goodwillHistoryItem').should('have.length', 1).should('contain.text', 'Ticket 22');
+    cy.checkDialogAccessibility();
+    cy.byTestId('cancelButton').click();
   });
 
   // The customer panel - the whole point of this screen - only exists after a search, so the

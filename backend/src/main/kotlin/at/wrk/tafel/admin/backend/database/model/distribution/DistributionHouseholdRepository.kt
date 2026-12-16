@@ -5,6 +5,8 @@ import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
+import java.time.LocalDate
+import java.time.LocalDateTime
 
 interface DistributionHouseholdRepository : JpaRepository<DistributionHouseholdEntity, Long> {
 
@@ -96,4 +98,46 @@ interface DistributionHouseholdRepository : JpaRepository<DistributionHouseholdE
     @Modifying
     @Query("delete from DistributionHousehold dh where dh.id = :id and dh.processed = false")
     fun deleteUnprocessed(@Param("id") id: Long): Int
+
+    /**
+     * Earlier goodwill packages of one recipient, newest first - check-in asks before handing out
+     * another one. Matches the last name, and either the first name or, when given, the birth date
+     * (case-insensitive, so a first name spelled differently on another day is still found through the
+     * birth date). Only rows whose name `GoodwillRecipientRetentionService` hasn't cleared yet can
+     * match.
+     */
+    @Query(
+        """
+            select dh from DistributionHousehold dh join fetch dh.distribution d
+            where dh.goodwill = true
+              and lower(dh.goodwillLastname) = lower(:lastname)
+              and (lower(dh.goodwillFirstname) = lower(:firstname) or dh.goodwillBirthDate = :birthDate)
+            order by d.startedAt desc, dh.ticketNumber desc
+        """,
+    )
+    fun findGoodwillPackagesOfRecipient(
+        @Param("firstname") firstname: String,
+        @Param("lastname") lastname: String,
+        @Param("birthDate") birthDate: LocalDate?,
+    ): List<DistributionHouseholdEntity>
+
+    /**
+     * Forgets who received the goodwill packages of every distribution started before [cutoff] -
+     * the packages themselves stay, with their person counts, for the statistics. Returns how many
+     * were cleared. See `GoodwillRecipientRetentionService`.
+     */
+    @Modifying
+    @Query(
+        value = """
+            update distributions_households dh
+            set goodwill_firstname = null, goodwill_lastname = null, goodwill_birth_date = null
+            from distributions d
+            where d.id = dh.distribution_id
+              and dh.goodwill = true
+              and d.started_at < :cutoff
+              and (dh.goodwill_firstname is not null or dh.goodwill_lastname is not null or dh.goodwill_birth_date is not null)
+        """,
+        nativeQuery = true,
+    )
+    fun clearGoodwillRecipientsOfDistributionsStartedBefore(@Param("cutoff") cutoff: LocalDateTime): Int
 }

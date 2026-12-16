@@ -1,43 +1,81 @@
 import type {MockedObject} from 'vitest';
 import {TestBed} from '@angular/core/testing';
 import {MatDialogRef} from '@angular/material/dialog';
-import {GoodwillTicketDialogComponent} from './goodwill-ticket-dialog.component';
+import {of} from 'rxjs';
+import {GoodwillTicketDialogComponent, RECIPIENT_LOOKUP_DEBOUNCE_MS} from './goodwill-ticket-dialog.component';
+import {DistributionApiService} from '../../../../api/distribution-api.service';
 
 describe('GoodwillTicketDialogComponent', () => {
   let dialogRef: MockedObject<MatDialogRef<GoodwillTicketDialogComponent>>;
+  let distributionApiService: MockedObject<DistributionApiService>;
 
   beforeEach(() => {
     dialogRef = {
       close: vi.fn().mockName('MatDialogRef.close')
     } as any;
+    distributionApiService = {
+      getGoodwillRecipientHistory: vi.fn().mockName('DistributionApiService.getGoodwillRecipientHistory')
+        .mockReturnValue(of({items: []}))
+    } as any;
 
     TestBed.configureTestingModule({
-      providers: [{provide: MatDialogRef, useValue: dialogRef}]
+      providers: [
+        {provide: MatDialogRef, useValue: dialogRef},
+        {provide: DistributionApiService, useValue: distributionApiService}
+      ]
     }).compileComponents();
   });
 
-  it('starts with one person, no infants and no ticket number', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function createWithRecipient() {
+    const component = TestBed.createComponent(GoodwillTicketDialogComponent).componentInstance;
+    component.firstname.set(' Max ');
+    component.lastname.set('Muster');
+    return component;
+  }
+
+  it('starts with one person, no infants, no name and no ticket number', () => {
     const component = TestBed.createComponent(GoodwillTicketDialogComponent).componentInstance;
 
+    expect(component.firstname()).toBe('');
+    expect(component.lastname()).toBe('');
     expect(component.ticketNumber()).toBeNull();
     expect(component.personCount()).toBe(1);
     expect(component.infantCount()).toBe(0);
     expect(component.valid()).toBe(false);
   });
 
-  it('closes with the goodwill package once a ticket number is given', () => {
-    const component = TestBed.createComponent(GoodwillTicketDialogComponent).componentInstance;
+  it('closes with the goodwill package and its recipient once everything is given', () => {
+    const component = createWithRecipient();
+    component.birthDate.set(new Date(1990, 4, 1));
     component.ticketNumber.set(12);
     component.personCount.set(3);
     component.infantCount.set(1);
 
     component.confirm();
 
-    expect(dialogRef.close).toHaveBeenCalledWith({ticketNumber: 12, personCount: 3, infantCount: 1});
+    expect(dialogRef.close).toHaveBeenCalledWith({
+      ticketNumber: 12, personCount: 3, infantCount: 1, firstname: 'Max', lastname: 'Muster', birthDate: '1990-05-01'
+    });
+  });
+
+  it('does not close without a name', () => {
+    const component = TestBed.createComponent(GoodwillTicketDialogComponent).componentInstance;
+    component.firstname.set('Max');
+    component.lastname.set('  ');
+    component.ticketNumber.set(12);
+
+    component.confirm();
+
+    expect(component.valid()).toBe(false);
+    expect(dialogRef.close).not.toHaveBeenCalled();
   });
 
   it('does not close with more infants than persons', () => {
-    const component = TestBed.createComponent(GoodwillTicketDialogComponent).componentInstance;
+    const component = createWithRecipient();
     component.ticketNumber.set(12);
     component.personCount.set(1);
     component.infantCount.set(2);
@@ -49,7 +87,7 @@ describe('GoodwillTicketDialogComponent', () => {
   });
 
   it('does not close without persons', () => {
-    const component = TestBed.createComponent(GoodwillTicketDialogComponent).componentInstance;
+    const component = createWithRecipient();
     component.ticketNumber.set(12);
     component.personCount.set(0);
 
@@ -59,9 +97,32 @@ describe('GoodwillTicketDialogComponent', () => {
   });
 
   it('does not accept a fractional ticket number', () => {
-    const component = TestBed.createComponent(GoodwillTicketDialogComponent).componentInstance;
+    const component = createWithRecipient();
     component.ticketNumber.set(1.5);
 
     expect(component.valid()).toBe(false);
+  });
+
+  it('looks up the earlier packages once both names are entered and typing paused', async () => {
+    vi.useFakeTimers();
+    const earlier = {
+      distributionDate: '2026-12-10', ticketNumber: 4, firstname: 'Max', lastname: 'Muster', birthDate: null, personCount: 2
+    };
+    distributionApiService.getGoodwillRecipientHistory.mockReturnValue(of({items: [earlier]}));
+    const fixture = TestBed.createComponent(GoodwillTicketDialogComponent);
+    const component = fixture.componentInstance;
+    component.firstname.set('Max');
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(RECIPIENT_LOOKUP_DEBOUNCE_MS);
+    expect(distributionApiService.getGoodwillRecipientHistory).not.toHaveBeenCalled();
+
+    component.lastname.set('Muster ');
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(RECIPIENT_LOOKUP_DEBOUNCE_MS);
+
+    expect(distributionApiService.getGoodwillRecipientHistory).toHaveBeenCalledExactlyOnceWith(
+      {firstname: 'Max', lastname: 'Muster', birthDate: null});
+    expect(component.earlierPackages()).toEqual([earlier]);
+    expect(component.formatDate(earlier.distributionDate)).toBe('10.12.2026');
   });
 });

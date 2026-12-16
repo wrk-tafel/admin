@@ -26,6 +26,8 @@ import at.wrk.tafel.admin.backend.modules.distribution.events.DistributionStarte
 import at.wrk.tafel.admin.backend.modules.distribution.events.FoodHandoutStartedEvent
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.DistributionItem
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.DistributionUpdateResponse
+import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillPackageItem
+import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillRecipient
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.HouseholdListItem
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.HouseholdListPdfModel
 import at.wrk.tafel.admin.backend.modules.distribution.internal.ticket.TicketScreenTicketResponse
@@ -1054,7 +1056,7 @@ internal class DistributionServiceTest {
         every { distributionHouseholdRepository.save(any()) } returns mockk()
         every { distributionRepository.markCheckinStarted(activeDistribution.id!!, any()) } returns 1
 
-        service.assignGoodwillTicket(ticketNumber = 77, personCount = 2, infantCount = 1)
+        service.assignGoodwillTicket(ticketNumber = 77, personCount = 2, infantCount = 1, recipient = GoodwillRecipient(" Max ", "Muster ", LocalDate.of(1990, 5, 1)))
 
         verify {
             distributionHouseholdRepository.save(
@@ -1063,6 +1065,9 @@ internal class DistributionServiceTest {
                     assertThat(it.goodwill).isTrue()
                     assertThat(it.goodwillPersonCount).isEqualTo(2)
                     assertThat(it.goodwillInfantCount).isEqualTo(1)
+                    assertThat(it.goodwillFirstname).isEqualTo("Max")
+                    assertThat(it.goodwillLastname).isEqualTo("Muster")
+                    assertThat(it.goodwillBirthDate).isEqualTo(LocalDate.of(1990, 5, 1))
                     assertThat(it.ticketNumber).isEqualTo(77)
                     assertThat(it.distribution).isEqualTo(activeDistribution)
                 },
@@ -1083,7 +1088,7 @@ internal class DistributionServiceTest {
         every { distributionRepository.findFirstByEndedAtIsNullOrderByStartedAtDesc() } returns activeDistribution
 
         val exception = assertThrows<ConflictException> {
-            service.assignGoodwillTicket(ticketNumber = testDistributionHouseholdEntity1.ticketNumber, personCount = 1, infantCount = 0)
+            service.assignGoodwillTicket(ticketNumber = testDistributionHouseholdEntity1.ticketNumber, personCount = 1, infantCount = 0, recipient = testRecipient)
         }
 
         assertThat(exception.body.detail).isEqualTo("Ticketnummer ${testDistributionHouseholdEntity1.ticketNumber} bereits vergeben!")
@@ -1093,10 +1098,44 @@ internal class DistributionServiceTest {
     @Test
     fun `assign goodwill ticket refuses more infants than persons`() {
         val exception = assertThrows<BusinessRuleException> {
-            service.assignGoodwillTicket(ticketNumber = 1, personCount = 1, infantCount = 2)
+            service.assignGoodwillTicket(ticketNumber = 1, personCount = 1, infantCount = 2, recipient = testRecipient)
         }
 
         assertThat(exception.body.detail).isEqualTo("Es können nicht mehr Kinder unter 3 Jahren als Personen angegeben werden!")
+    }
+
+    @Test
+    fun `assign goodwill ticket refuses a blank name`() {
+        val exception = assertThrows<BusinessRuleException> {
+            service.assignGoodwillTicket(ticketNumber = 1, personCount = 1, infantCount = 0, recipient = GoodwillRecipient("  ", "Muster"))
+        }
+
+        assertThat(exception.body.detail).isEqualTo("Vor- und Nachname sind für ein Kulanzpaket erforderlich!")
+        verify(exactly = 0) { distributionHouseholdRepository.save(any()) }
+    }
+
+    @Test
+    fun `goodwill recipient history lists the earlier packages found by trimmed name`() {
+        val earlierDistribution = DistributionEntity(startedAt = LocalDateTime.of(2026, 11, 3, 8, 0), startedByUser = testUserEntity).apply { id = 7 }
+        val earlier = goodwillTicket(earlierDistribution, ticketNumber = 12, personCount = 2).apply {
+            goodwillFirstname = "Max"
+            goodwillLastname = "Muster"
+            goodwillBirthDate = LocalDate.of(1990, 5, 1)
+        }
+        every { distributionHouseholdRepository.findGoodwillPackagesOfRecipient("Max", "Muster", null) } returns listOf(earlier)
+
+        val result = service.getGoodwillRecipientHistory(GoodwillRecipient(" Max", "Muster "))
+
+        assertThat(result.items).containsExactly(
+            GoodwillPackageItem(
+                distributionDate = LocalDate.of(2026, 11, 3),
+                ticketNumber = 12,
+                firstname = "Max",
+                lastname = "Muster",
+                birthDate = LocalDate.of(1990, 5, 1),
+                personCount = 2,
+            ),
+        )
     }
 
     @Test
@@ -1189,6 +1228,8 @@ internal class DistributionServiceTest {
 
         assertThat(service.getHouseholdIdForTicketNumber(5)).isNull()
     }
+
+    private val testRecipient = GoodwillRecipient(firstname = "Max", lastname = "Muster")
 
     private fun goodwillTicket(
         distribution: DistributionEntity,
@@ -1559,6 +1600,29 @@ internal class DistributionServiceTest {
             distributionHouseholdRepository.save(
                 withArg {
                     assertThat(it.costContributionPaid).isFalse()
+                    assertThat(it.processed).isTrue()
+                },
+            )
+        }
+    }
+
+    @Test
+    fun `close current ticket never records a goodwill package as unpaid`() {
+        every { distributionHouseholdRepository.save(any()) } returns mockk<DistributionHouseholdEntity>()
+        val activeDistribution = DistributionEntity(startedAt = LocalDateTime.now(), startedByUser = testUserEntity).apply {
+            id = 123
+            endedAt = null
+        }
+        activeDistribution.households = listOf(goodwillTicket(activeDistribution, ticketNumber = 5))
+        every { distributionRepository.findFirstByEndedAtIsNullOrderByStartedAtDesc() } returns activeDistribution
+
+        service.closeCurrentTicketAndGetNext(costContributionPaid = false, costContributionPaidAmount = BigDecimal("2.00"))
+
+        verify {
+            distributionHouseholdRepository.save(
+                withArg {
+                    assertThat(it.costContributionPaid).isTrue()
+                    assertThat(it.costContributionPaidAmount).isNull()
                     assertThat(it.processed).isTrue()
                 },
             )

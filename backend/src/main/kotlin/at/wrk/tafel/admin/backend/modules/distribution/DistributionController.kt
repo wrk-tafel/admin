@@ -116,10 +116,31 @@ class DistributionController(
             ticketNumber = goodwillTicketRequest.ticketNumber,
             personCount = goodwillTicketRequest.personCount,
             infantCount = goodwillTicketRequest.infantCount,
+            recipient = GoodwillRecipient(
+                firstname = goodwillTicketRequest.firstname,
+                lastname = goodwillTicketRequest.lastname,
+                birthDate = goodwillTicketRequest.birthDate,
+            ),
         )
 
         return ResponseEntity.status(HttpStatus.CREATED).build()
     }
+
+    /**
+     * Earlier goodwill packages of one person - asked by check-in before handing out another one. A
+     * POST only so the name travels in the body rather than the URL (and so the access log).
+     */
+    @PostMapping("/goodwill-tickets/recipient-history")
+    @PreAuthorize("hasAuthority('CHECKIN')")
+    fun getGoodwillRecipientHistory(
+        @Valid @RequestBody searchRequest: GoodwillRecipientSearchRequest,
+    ): GoodwillRecipientHistoryResponse = service.getGoodwillRecipientHistory(
+        GoodwillRecipient(
+            firstname = searchRequest.firstname,
+            lastname = searchRequest.lastname,
+            birthDate = searchRequest.birthDate,
+        ),
+    )
 
     @DeleteMapping("/goodwill-tickets/{ticketNumber}")
     @PreAuthorize("hasAuthority('CHECKIN')")

@@ -966,10 +966,11 @@ describe('CheckinComponent', () => {
         distributionApiService.assignGoodwillTicket.mockReturnValue(of(undefined));
 
         component.openGoodwillTicketDialog();
-        dialogAfterClosed.next({ticketNumber: 12, personCount: 3, infantCount: 1});
+        const request = {ticketNumber: 12, personCount: 3, infantCount: 1, firstname: 'Max', lastname: 'Muster', birthDate: null};
+        dialogAfterClosed.next(request);
 
         expect(dialog.open).toHaveBeenCalledWith(GoodwillTicketDialogComponent);
-        expect(distributionApiService.assignGoodwillTicket).toHaveBeenCalledWith({ticketNumber: 12, personCount: 3, infantCount: 1});
+        expect(distributionApiService.assignGoodwillTicket).toHaveBeenCalledWith(request);
         expect(component.lastAcceptedCheckin()).toEqual({ticketNumber: 12});
         expect(toastr.success).toHaveBeenCalledWith(
             'Kulanzpaket → Ticket 12 ausgegeben.', undefined, {action: 'Rückgängig', durationMs: 8000});

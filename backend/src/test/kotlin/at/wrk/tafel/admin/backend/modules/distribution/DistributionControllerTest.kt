@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.http.HttpStatus
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 @ExtendWith(MockKExtension::class)
@@ -288,10 +289,36 @@ internal class DistributionControllerTest {
 
     @Test
     fun `assign goodwill ticket`() {
-        val response = controller.assignGoodwillTicket(GoodwillTicketRequest(ticketNumber = 7, personCount = 3, infantCount = 1))
+        val response = controller.assignGoodwillTicket(
+            GoodwillTicketRequest(
+                ticketNumber = 7,
+                personCount = 3,
+                infantCount = 1,
+                firstname = "Max",
+                lastname = "Muster",
+                birthDate = LocalDate.of(1990, 5, 1),
+            ),
+        )
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.CREATED)
-        verify { service.assignGoodwillTicket(ticketNumber = 7, personCount = 3, infantCount = 1) }
+        verify {
+            service.assignGoodwillTicket(
+                ticketNumber = 7,
+                personCount = 3,
+                infantCount = 1,
+                recipient = GoodwillRecipient("Max", "Muster", LocalDate.of(1990, 5, 1)),
+            )
+        }
+    }
+
+    @Test
+    fun `goodwill recipient history`() {
+        val history = GoodwillRecipientHistoryResponse(items = emptyList())
+        every { service.getGoodwillRecipientHistory(GoodwillRecipient("Max", "Muster", null)) } returns history
+
+        val response = controller.getGoodwillRecipientHistory(GoodwillRecipientSearchRequest(firstname = "Max", lastname = "Muster"))
+
+        assertThat(response).isEqualTo(history)
     }
 
     @Test

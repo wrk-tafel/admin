@@ -1,11 +1,60 @@
 <tafel-dialog testId="goodwill-ticket-dialog" type="info" title="Kulanzpaket ausgeben">
   <div tafel-dialog-content>
     <p class="mb-4">Für Personen ohne Kundennummer, z.B. wenn die Unterlagen für die Aufnahme fehlen. Das Ticket wird
-      aufgerufen und steht auf der Kundenliste wie jedes andere.</p>
+      aufgerufen und steht auf der Kundenliste wie jedes andere, der Name dort aber nicht.</p>
     <div class="flex flex-col gap-2">
+      <div class="flex flex-col sm:flex-row gap-2">
+        <mat-form-field class="flex-1">
+          <mat-label>Vorname</mat-label>
+          <input testid="goodwillFirstnameInput" matInput maxlength="100" tafelAutofocus autocomplete="off"
+                 [ngModel]="firstname()" (ngModelChange)="firstname.set($event)">
+        </mat-form-field>
+        <mat-form-field class="flex-1">
+          <mat-label>Nachname</mat-label>
+          <input testid="goodwillLastnameInput" matInput maxlength="100" autocomplete="off"
+                 [ngModel]="lastname()" (ngModelChange)="lastname.set($event)">
+        </mat-form-field>
+      </div>
+      <mat-form-field>
+        <mat-label>Geburtsdatum (optional)</mat-label>
+        <input testid="goodwillBirthDateInput" matInput placeholder="TT.MM.JJJJ" [matDatepicker]="birthDatePicker"
+               [max]="maxBirthDate" #birthDateModel="ngModel"
+               [ngModel]="birthDate()" (ngModelChange)="birthDate.set($event)">
+        <mat-datepicker-toggle matIconSuffix [for]="birthDatePicker"></mat-datepicker-toggle>
+        <mat-datepicker #birthDatePicker startView="multi-year"></mat-datepicker>
+        @if (birthDateModel.hasError('matDatepickerParse')) {
+          <mat-error>Ungültiges Datum (TT.MM.JJJJ)</mat-error>
+        } @else if (birthDateModel.hasError('matDatepickerMax')) {
+          <mat-error>Datum liegt in der Zukunft</mat-error>
+        }
+      </mat-form-field>
+
+      <div role="status" class="mb-2">
+        @if (historyLoading()) {
+          <p testid="goodwillHistoryLoading" class="text-sm">Frühere Kulanzpakete werden gesucht ...</p>
+        } @else if (earlierPackages(); as earlier) {
+          @if (earlier.length === 0) {
+            <p testid="goodwillHistoryNone" class="text-sm">Noch kein Kulanzpaket an diese Person ausgegeben.</p>
+          } @else {
+            <div testid="goodwillHistory" class="rounded border border-amber-500 bg-amber-50 p-2 text-sm">
+              <p class="font-bold">Bereits {{ earlier.length }} {{ earlier.length === 1 ? 'Kulanzpaket' : 'Kulanzpakete' }} erhalten:</p>
+              <ul class="list-disc pl-5">
+                @for (item of earlier; track $index) {
+                  <li testid="goodwillHistoryItem">
+                    {{ formatDate(item.distributionDate) }} - Ticket {{ item.ticketNumber }}:
+                    {{ item.firstname }} {{ item.lastname }}@if (item.birthDate) {, geb. {{ formatDate(item.birthDate) }}},
+                    {{ item.personCount }} {{ item.personCount === 1 ? 'Person' : 'Personen' }}
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+        }
+      </div>
+
       <mat-form-field>
         <mat-label>Ticket-Nummer</mat-label>
-        <input testid="goodwillTicketNumberInput" matInput type="number" min="1" tafelAutofocus
+        <input testid="goodwillTicketNumberInput" matInput type="number" min="1"
                [ngModel]="ticketNumber()" (ngModelChange)="ticketNumber.set($event)"
                (keydown.enter)="confirm()" (wheel)="$event.preventDefault()">
       </mat-form-field>
@@ -27,7 +76,7 @@
     </div>
   </div>
   <div tafel-dialog-actions>
-    <button testid="okButton" matButton="filled" (click)="confirm()" [disabled]="!valid()">Ausgeben</button>
+    <button testid="okButton" matButton="filled" (click)="confirm()" [disabled]="!valid() || !!birthDateModel.invalid">Ausgeben</button>
     <button testid="cancelButton" matButton="outlined" (click)="dialogRef.close()">Abbrechen</button>
   </div>
 </tafel-dialog>

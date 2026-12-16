@@ -25,6 +25,9 @@ import at.wrk.tafel.admin.backend.modules.distribution.events.FoodHandoutStarted
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.DistributionCloseResponse
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.DistributionItem
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.DistributionUpdateResponse
+import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillPackageItem
+import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillRecipient
+import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillRecipientHistoryResponse
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.HouseholdListItem
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.HouseholdListPdfModel
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.HouseholdListPdfResult
@@ -224,15 +227,25 @@ class DistributionService(
      * on the ticket monitor and listed on the Kundenliste like any other ticket, but belongs to no
      * household - so there is no lock to check and no cost contribution to charge. Same locks as
      * [assignHouseholdToDistribution], for the same reasons.
+     *
+     * The [recipient] is recorded so a later check-in can see they already got one (see
+     * [getGoodwillRecipientHistory]); it is never printed or shown on the ticket monitor, and is
+     * cleared again by `GoodwillRecipientRetentionService`.
      */
     @Transactional
     fun assignGoodwillTicket(
         ticketNumber: Int,
         personCount: Int,
         infantCount: Int,
+        recipient: GoodwillRecipient,
     ) {
         if (infantCount > personCount) {
             throw BusinessRuleException("Es können nicht mehr Kinder unter 3 Jahren als Personen angegeben werden!")
+        }
+        val firstname = recipient.firstname.trim()
+        val lastname = recipient.lastname.trim()
+        if (firstname.isEmpty() || lastname.isEmpty()) {
+            throw BusinessRuleException("Vor- und Nachname sind für ein Kulanzpaket erforderlich!")
         }
 
         advisoryLockService.acquireLock(AdvisoryLockKey.CLOSE_DISTRIBUTION)
@@ -251,12 +264,39 @@ class DistributionService(
                     goodwill = true,
                     goodwillPersonCount = personCount,
                     goodwillInfantCount = infantCount,
+                    goodwillFirstname = firstname,
+                    goodwillLastname = lastname,
+                    goodwillBirthDate = recipient.birthDate,
                 ),
             )
             logger.info("Goodwill package: ticket $ticketNumber for $personCount person(s) (distribution: ID ${distribution.id})")
 
             markCheckinStarted(distribution)
         }
+    }
+
+    /**
+     * Every earlier goodwill package of [recipient] still on record (the retention job forgets them
+     * after a year), newest first - including one handed out in the running distribution. Matching is
+     * described at [DistributionHouseholdRepository.findGoodwillPackagesOfRecipient].
+     */
+    @Transactional(readOnly = true)
+    fun getGoodwillRecipientHistory(recipient: GoodwillRecipient): GoodwillRecipientHistoryResponse {
+        val items = distributionHouseholdRepository.findGoodwillPackagesOfRecipient(
+            firstname = recipient.firstname.trim(),
+            lastname = recipient.lastname.trim(),
+            birthDate = recipient.birthDate,
+        ).map {
+            GoodwillPackageItem(
+                distributionDate = it.distribution.startedAt.toLocalDate(),
+                ticketNumber = it.ticketNumber,
+                firstname = it.goodwillFirstname,
+                lastname = it.goodwillLastname,
+                birthDate = it.goodwillBirthDate,
+                personCount = it.goodwillPersonCount ?: 1,
+            )
+        }
+        return GoodwillRecipientHistoryResponse(items = items)
     }
 
     /**
@@ -422,8 +462,11 @@ class DistributionService(
             // null = no new paid/unpaid decision - a ticket reopened via reopenAndGetPreviousTicket
             // keeps the decision recorded when it was originally processed.
             if (costContributionPaid != null) {
-                distributionHouseholdEntity.costContributionPaid = costContributionPaid
-                distributionHouseholdEntity.costContributionPaidAmount = costContributionPaidAmount
+                // A goodwill package owes no cost contribution and has no household a shortfall could
+                // be charged to, so it is never recorded as (partly) unpaid.
+                val owesNothing = distributionHouseholdEntity.goodwill
+                distributionHouseholdEntity.costContributionPaid = owesNothing || costContributionPaid
+                distributionHouseholdEntity.costContributionPaidAmount = if (owesNothing) null else costContributionPaidAmount
                 distributionHouseholdEntity.skipped = false
             }
             distributionHouseholdEntity.processed = true

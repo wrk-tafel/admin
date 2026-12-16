@@ -2,8 +2,12 @@ package at.wrk.tafel.admin.backend.modules.distribution.internal.model
 
 import at.wrk.tafel.admin.backend.common.ExcludeFromTestCoverage
 import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.PastOrPresent
 import jakarta.validation.constraints.Positive
 import jakarta.validation.constraints.PositiveOrZero
+import jakarta.validation.constraints.Size
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 @ExcludeFromTestCoverage
@@ -36,7 +40,11 @@ data class AssignHouseholdRequest(
     val ticketNumber: Int,
 )
 
-/** A goodwill package ("Kulanzpaket") - a ticket for persons who are not a registered household. */
+/**
+ * A goodwill package ("Kulanzpaket") - a ticket for persons who are not a registered household. The
+ * recipient's name (and birth date, if known) is recorded so a later check-in can tell whether they
+ * already got one.
+ */
 @ExcludeFromTestCoverage
 data class GoodwillTicketRequest(
     @field:Positive
@@ -47,6 +55,44 @@ data class GoodwillTicketRequest(
     @field:PositiveOrZero
     @field:Max(99)
     val infantCount: Int,
+    @field:NotBlank
+    @field:Size(max = 100)
+    val firstname: String,
+    @field:NotBlank
+    @field:Size(max = 100)
+    val lastname: String,
+    @field:PastOrPresent
+    val birthDate: LocalDate? = null,
+)
+
+/** Who to look up earlier goodwill packages for - sent as a body so the name stays out of URLs and access logs. */
+@ExcludeFromTestCoverage
+data class GoodwillRecipientSearchRequest(
+    @field:NotBlank
+    @field:Size(max = 100)
+    val firstname: String,
+    @field:NotBlank
+    @field:Size(max = 100)
+    val lastname: String,
+    @field:PastOrPresent
+    val birthDate: LocalDate? = null,
+)
+
+@ExcludeFromTestCoverage
+data class GoodwillRecipientHistoryResponse(
+    /** Newest first. */
+    val items: List<GoodwillPackageItem>,
+)
+
+@ExcludeFromTestCoverage
+data class GoodwillPackageItem(
+    /** The day the distribution was started. */
+    val distributionDate: LocalDate,
+    val ticketNumber: Int,
+    val firstname: String?,
+    val lastname: String?,
+    val birthDate: LocalDate?,
+    val personCount: Int,
 )
 
 @ExcludeFromTestCoverage

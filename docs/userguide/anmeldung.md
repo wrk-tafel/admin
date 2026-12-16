@@ -23,19 +23,23 @@ Wurde ein Kunde angezeigt, erscheint darunter ein großflächiges, farbiges Stat
 
 ## Kulanzpaket
 
-Manchmal bekommt jemand ein Paket, der noch kein Kunde ist – etwa eine Person, die zur Aufnahme gekommen ist, aber die nötigen Unterlagen nicht dabei hat. Damit sie trotzdem ganz normal aufgerufen wird und auf der Kundenliste steht (statt händisch nachgetragen zu werden), gibt es in der **Kunden-Annahme** die Schaltfläche **Kulanzpaket**. Sie öffnet einen Dialog mit drei Feldern:
+Manchmal bekommt jemand ein Paket, der noch kein Kunde ist – etwa eine Person, die zur Aufnahme gekommen ist, aber die nötigen Unterlagen nicht dabei hat. Damit sie trotzdem ganz normal aufgerufen wird und auf der Kundenliste steht (statt händisch nachgetragen zu werden), gibt es in der **Kunden-Annahme** die Schaltfläche **Kulanzpaket**. Sie öffnet einen Dialog mit diesen Feldern:
 
+- **Vorname** und **Nachname**: Wer das Paket bekommt (Pflicht), am besten so wie im Ausweis.
+- **Geburtsdatum (optional)**: Hilft, eine Person wiederzuerkennen, auch wenn der Vorname einmal anders geschrieben wird.
 - **Ticket-Nummer**: Die Nummer, die die Person erhält. Sie darf in der laufenden Ausgabe noch nicht vergeben sein – umgekehrt kann danach auch kein Kunde mehr diese Nummer bekommen.
 - **Personen**: Für wie viele Personen das Paket ist (mindestens 1).
 - **davon unter 3 Jahren**: Wie viele davon Kleinkinder sind; das kann nicht mehr sein als die Personenanzahl.
 
-Name oder andere Angaben zur Person werden bewusst nicht erfasst, da sie (noch) kein Kunde ist und keine Datenschutzerklärung unterschrieben hat. Mit **Ausgeben** wird das Ticket vergeben; es erscheint als "Zuletzt angenommen: Kulanzpaket → Ticket …" und kann wie ein normaler Check-in über **Rückgängig** wieder zurückgenommen werden, solange es noch nicht aufgerufen wurde.
+Sobald Vor- und Nachname eingegeben sind, zeigt der Dialog, ob diese Person schon einmal ein Kulanzpaket bekommen hat: entweder "Noch kein Kulanzpaket an diese Person ausgegeben." oder "Bereits … Kulanzpakete erhalten" mit Datum, Ticket-Nummer, Name, Geburtsdatum und Personenanzahl jedes früheren Pakets. Gefunden wird ein früheres Paket, wenn der Nachname gleich ist und entweder der Vorname oder das Geburtsdatum übereinstimmt (Groß-/Kleinschreibung spielt keine Rolle). So lässt sich die Aussage "Ich war schon einmal da" sofort überprüfen. Der Hinweis ist nur eine Information – ob es ein weiteres Paket gibt, entscheidet das Team.
+
+Der Name erscheint weder auf der Kundenliste noch am Ticket-Monitor. Nach einem Jahr (gerechnet ab dem Tag der Ausgabe) werden Name und Geburtsdatum automatisch gelöscht; das Paket selbst bleibt mit seiner Personenanzahl für die Statistik erhalten. Mit **Ausgeben** wird das Ticket vergeben; es erscheint als "Zuletzt angenommen: Kulanzpaket → Ticket …" und kann wie ein normaler Check-in über **Rückgängig** wieder zurückgenommen werden, solange es noch nicht aufgerufen wurde.
 
 ![Kulanzpaket ausgeben](images/anmeldung-kulanzpaket.jpg)
 
 Ein Kulanzpaket verhält sich danach wie jedes andere Ticket, mit diesen Unterschieden:
 
-- Am **Ticket-Monitor – Steuerung** steht statt Haushaltsnummer und Name "Kulanzpaket (… Personen)". Ein Unkostenbeitrag wird für ein Kulanzpaket nie verrechnet, auch nicht bei **Weiter (nicht bezahlt)**.
+- Am **Ticket-Monitor – Steuerung** steht statt Haushaltsnummer und Name "Kulanzpaket (… Personen)". Da für ein Kulanzpaket kein Unkostenbeitrag anfällt, gibt es dort statt "bezahlt / nicht bezahlt / teilweise bezahlt" nur die Schaltfläche **Weiter (Kulanzpaket)** (Tastenkürzel Enter); **Überspringen** funktioniert wie gewohnt.
 - Auf der **Kundenliste** steht es an seiner Ticket-Nummer, in der Spalte der Kundennummer mit "Kulanz", und zählt bei der Anzahl der Haushalte und Personen mit.
 - In der **Übersicht** zählt es als angemeldetes Ticket mit seinen Personen.
 - Die Suche nach einer Ticket-Nummer in der Kundensuche meldet bei einem Kulanzpaket "Ticket … ist ein Kulanzpaket ohne Kundennummer.", da es keinen Kunden zum Öffnen gibt.

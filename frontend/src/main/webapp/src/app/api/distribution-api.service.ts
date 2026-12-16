@@ -36,6 +36,14 @@ export class DistributionApiService {
     return this.http.post<void>('/distributions/goodwill-tickets', request);
   }
 
+  /**
+   * Earlier goodwill packages of one person, newest first - a POST so the name stays out of the URL
+   * (and so the access log).
+   */
+  getGoodwillRecipientHistory(request: GoodwillRecipientSearchRequest): Observable<GoodwillRecipientHistoryResponse> {
+    return this.http.post<GoodwillRecipientHistoryResponse>('/distributions/goodwill-tickets/recipient-history', request);
+  }
+
   deleteGoodwillTicket(ticketNumber: number): Observable<void> {
     return this.http.delete<void>(`/distributions/goodwill-tickets/${ticketNumber}`);
   }
@@ -100,6 +108,31 @@ export interface GoodwillTicketRequest {
   ticketNumber: number;
   personCount: number;
   infantCount: number;
+  firstname: string;
+  lastname: string;
+  /** `yyyy-MM-dd`, or `null` when unknown. */
+  birthDate: string | null;
+}
+
+export interface GoodwillRecipientSearchRequest {
+  firstname: string;
+  lastname: string;
+  /** `yyyy-MM-dd`, or `null` when unknown. */
+  birthDate: string | null;
+}
+
+export interface GoodwillRecipientHistoryResponse {
+  items: GoodwillPackageItem[];
+}
+
+export interface GoodwillPackageItem {
+  /** `yyyy-MM-dd`, the day the distribution was started. */
+  distributionDate: string;
+  ticketNumber: number;
+  firstname: string | null;
+  lastname: string | null;
+  birthDate: string | null;
+  personCount: number;
 }
 
 export interface SaveDistributionStatisticRequest {
