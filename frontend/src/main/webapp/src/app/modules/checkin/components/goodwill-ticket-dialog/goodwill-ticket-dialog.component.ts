@@ -12,6 +12,7 @@ import {TafelDialogComponent} from '../../../../common/components/tafel-dialog/t
 import {TafelAutofocusDirective} from '../../../../common/directive/tafel-autofocus.directive';
 import {
   DistributionApiService,
+  GoodwillCustomerMatchItem,
   GoodwillPackageItem,
   GoodwillPackageMatch,
   GoodwillRecipientSearchRequest,
@@ -28,7 +29,9 @@ export const RECIPIENT_LOOKUP_DEBOUNCE_MS = 400;
  * many persons it is for - and closes with the {@link GoodwillTicketRequest}, or with nothing when
  * cancelled. As soon as name and birth date are entered it shows the earlier packages that person
  * already got - also under a similar name or another birth date, which the backend matches like the
- * household duplicate check - so the desk can tell whether "I was here before" is true. The name is never printed or
+ * household duplicate check - so the desk can tell whether "I was here before" is true. It also shows
+ * the registered customers this person may be: someone who already is one gets a normal check-in
+ * instead (or, if locked, nothing that would get around the lock). The name is never printed or
  * shown on the ticket monitor, and the backend forgets it after a year.
  */
 @Component({
@@ -79,6 +82,14 @@ export class GoodwillTicketDialogComponent {
   /** `undefined` while nothing was looked up (yet), otherwise the earlier packages, newest first. */
   readonly earlierPackages = computed<GoodwillPackageItem[] | undefined>(() =>
     this.history.hasValue() && !this.history.isLoading() ? this.history.value().items : undefined);
+
+  /** `undefined` while nothing was looked up (yet), otherwise the registered persons this may be. */
+  readonly matchingCustomers = computed<GoodwillCustomerMatchItem[] | undefined>(() =>
+    this.history.hasValue() && !this.history.isLoading() ? this.history.value().customers : undefined);
+
+  isExpired(customer: GoodwillCustomerMatchItem): boolean {
+    return dayjs(customer.validUntil).isBefore(dayjs(), 'day');
+  }
 
   readonly valid = computed(() => {
     const ticketNumber = this.ticketNumber();

@@ -128,7 +128,24 @@ export interface GoodwillRecipientSearchRequest {
 }
 
 export interface GoodwillRecipientHistoryResponse {
+  /** Earlier goodwill packages, newest first. */
   items: GoodwillPackageItem[];
+  /** Registered persons who may be the same person - they should get a normal check-in instead. */
+  customers: GoodwillCustomerMatchItem[];
+}
+
+export interface GoodwillCustomerMatchItem {
+  /** The customer number to check in with. */
+  customerId: number;
+  firstname: string | null;
+  lastname: string | null;
+  birthDate: string | null;
+  /** The household's main person, rather than a further member of it. */
+  mainPerson: boolean;
+  /** `yyyy-MM-dd` */
+  validUntil: string;
+  locked: boolean;
+  match: GoodwillPackageMatch;
 }
 
 export interface GoodwillPackageItem {

@@ -441,6 +441,26 @@ describe('CheckIn', () => {
     assertDashboardPersonCount(3);
   });
 
+  it('goodwill package dialog points out a registered customer who may be the same person', () => {
+    cy.createDummyCustomer().then((response) => {
+      const customer = response.body.data;
+      cy.visit('/anmeldung/annahme');
+      cy.byTestId('goodwillTicketButton').click();
+      // a typo in the first name
+      cy.byTestId('goodwillFirstnameInput').type(customer.firstname!.slice(0, -1));
+      cy.byTestId('goodwillLastnameInput').type(customer.lastname!);
+      cy.byTestId('goodwillBirthDateInput').type(dayjs().subtract(25, 'year').format('DD.MM.YYYY'));
+
+      cy.byTestId('goodwillCustomerMatches').should('be.visible').should('contain.text', 'Möglicherweise bereits Kunde');
+      cy.byTestId('goodwillCustomerMatch').should('have.length', 1)
+        .should('contain.text', `Kunde Nr. ${customer.id}`)
+        .should('contain.text', 'gültig bis')
+        .should('contain.text', 'ähnlicher Name');
+      cy.checkDialogAccessibility();
+      cy.byTestId('cancelButton').click();
+    });
+  });
+
   it('goodwill package dialog shows the earlier packages of the same person, also under a misspelled name', () => {
     const lastname = `Kulanz${Date.now()}`;
     cy.byTestId('goodwillTicketButton').click();

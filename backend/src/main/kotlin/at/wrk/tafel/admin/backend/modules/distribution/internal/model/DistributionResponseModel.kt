@@ -85,6 +85,23 @@ data class GoodwillRecipientSearchRequest(
 data class GoodwillRecipientHistoryResponse(
     /** Newest first. */
     val items: List<GoodwillPackageItem>,
+    /** Registered persons who may be the same person - they should get a normal check-in instead. */
+    val customers: List<GoodwillCustomerMatchItem> = emptyList(),
+)
+
+/** A registered person who may be the recipient of a goodwill package. */
+@ExcludeFromTestCoverage
+data class GoodwillCustomerMatchItem(
+    /** The customer number (business household number) to check in with. */
+    val customerId: Long,
+    val firstname: String?,
+    val lastname: String?,
+    val birthDate: LocalDate?,
+    /** Whether the person is the household's main person, rather than a further member of it. */
+    val mainPerson: Boolean,
+    val validUntil: LocalDate,
+    val locked: Boolean,
+    val match: GoodwillPackageMatch,
 )
 
 @ExcludeFromTestCoverage

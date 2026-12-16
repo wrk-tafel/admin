@@ -15,7 +15,7 @@ describe('GoodwillTicketDialogComponent', () => {
     } as any;
     distributionApiService = {
       getGoodwillRecipientHistory: vi.fn().mockName('DistributionApiService.getGoodwillRecipientHistory')
-        .mockReturnValue(of({items: []}))
+        .mockReturnValue(of({items: [], customers: []}))
     } as any;
 
     TestBed.configureTestingModule({
@@ -128,7 +128,11 @@ describe('GoodwillTicketDialogComponent', () => {
       distributionDate: '2026-12-10', ticketNumber: 4, firstname: 'Max', lastname: 'Muster', birthDate: '1990-05-01', personCount: 2,
       match: 'SAME' as const
     };
-    distributionApiService.getGoodwillRecipientHistory.mockReturnValue(of({items: [earlier]}));
+    const customer = {
+      customerId: 100, firstname: 'Max', lastname: 'Muster', birthDate: '1990-05-01', mainPerson: true,
+      validUntil: '2000-01-31', locked: false, match: 'SAME' as const
+    };
+    distributionApiService.getGoodwillRecipientHistory.mockReturnValue(of({items: [earlier], customers: [customer]}));
     const fixture = TestBed.createComponent(GoodwillTicketDialogComponent);
     const component = fixture.componentInstance;
     component.firstname.set('Max');
@@ -144,6 +148,14 @@ describe('GoodwillTicketDialogComponent', () => {
     expect(distributionApiService.getGoodwillRecipientHistory).toHaveBeenCalledExactlyOnceWith(
       {firstname: 'Max', lastname: 'Muster', birthDate: '1990-05-01'});
     expect(component.earlierPackages()).toEqual([earlier]);
+    expect(component.matchingCustomers()).toEqual([customer]);
+    expect(component.isExpired(customer)).toBe(true);
+    expect(component.isExpired({...customer, validUntil: '2999-01-01'})).toBe(false);
+
+    const element: HTMLElement = fixture.nativeElement;
+    fixture.detectChanges();
+    expect(element.querySelector('[testid="goodwillCustomerMatch"]')?.textContent).toContain('Kunde Nr. 100');
+    expect(element.querySelector('[testid="goodwillCustomerMatch"]')?.textContent).toContain('abgelaufen seit 31.01.2000');
     expect(component.formatDate(earlier.distributionDate)).toBe('10.12.2026');
   });
 });

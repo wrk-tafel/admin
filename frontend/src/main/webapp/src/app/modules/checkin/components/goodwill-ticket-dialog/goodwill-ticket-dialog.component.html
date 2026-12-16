@@ -35,6 +35,32 @@
         @if (historyLoading()) {
           <p testid="goodwillHistoryLoading" class="text-sm mb-5">Frühere Kulanzpakete werden gesucht ...</p>
         } @else if (earlierPackages(); as earlier) {
+          @if (matchingCustomers()?.length) {
+            <div testid="goodwillCustomerMatches" class="rounded border border-red-500 bg-red-50 p-2 text-sm mb-5">
+              <p class="font-bold">Möglicherweise bereits Kunde – bitte normal über die Kundennummer annehmen:</p>
+              <ul class="list-disc pl-5">
+                @for (customer of matchingCustomers(); track $index) {
+                  <li testid="goodwillCustomerMatch">
+                    Kunde Nr. {{ customer.customerId }}: {{ customer.firstname }} {{ customer.lastname }}@if (customer.birthDate) {, geb. {{ formatDate(customer.birthDate) }}}
+                    @if (!customer.mainPerson) {
+                      (weitere Person im Haushalt)
+                    }
+                    -
+                    @if (customer.locked) {
+                      <span class="font-bold">gesperrt</span>
+                    } @else if (isExpired(customer)) {
+                      abgelaufen seit {{ formatDate(customer.validUntil) }}
+                    } @else {
+                      gültig bis {{ formatDate(customer.validUntil) }}
+                    }
+                    @if (matchLabel[customer.match]; as label) {
+                      <span class="italic">({{ label }})</span>
+                    }
+                  </li>
+                }
+              </ul>
+            </div>
+          }
           @if (earlier.length === 0) {
             <p testid="goodwillHistoryNone" class="text-sm mb-5">Noch kein Kulanzpaket an diese Person ausgegeben.</p>
           } @else {

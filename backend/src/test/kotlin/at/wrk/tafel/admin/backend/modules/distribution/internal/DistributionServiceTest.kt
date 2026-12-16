@@ -11,6 +11,7 @@ import at.wrk.tafel.admin.backend.database.model.auth.UserRepository
 import at.wrk.tafel.admin.backend.database.model.distribution.*
 import at.wrk.tafel.admin.backend.database.model.distribution.GoodwillPackageListRow
 import at.wrk.tafel.admin.backend.database.model.distribution.GoodwillPackageMatchRow
+import at.wrk.tafel.admin.backend.database.model.household.GoodwillCustomerMatchRow
 import at.wrk.tafel.admin.backend.database.model.household.HouseholdEntity
 import at.wrk.tafel.admin.backend.database.model.household.HouseholdRepository
 import at.wrk.tafel.admin.backend.database.model.logistics.FoodCollectionEntity
@@ -28,6 +29,7 @@ import at.wrk.tafel.admin.backend.modules.distribution.events.DistributionStarte
 import at.wrk.tafel.admin.backend.modules.distribution.events.FoodHandoutStartedEvent
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.DistributionItem
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.DistributionUpdateResponse
+import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillCustomerMatchItem
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillPackageItem
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillPackageListItem
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillPackageMatch
@@ -1129,6 +1131,21 @@ internal class DistributionServiceTest {
             matchRow(ticketNumber = 11, exactName = false, sameBirthDate = true),
             matchRow(ticketNumber = 10, exactName = true, sameBirthDate = false),
         )
+        every {
+            householdRepository.findPersonsMatchingGoodwillRecipient("Max", "Muster", LocalDate.of(1990, 5, 1))
+        } returns listOf(
+            object : GoodwillCustomerMatchRow {
+                override val householdId = 4711L
+                override val firstname = "Max"
+                override val lastname = "Muster"
+                override val birthDate = LocalDate.of(1990, 5, 1)
+                override val mainPerson = false
+                override val validUntil = LocalDate.of(2027, 1, 31)
+                override val locked = true
+                override val exactName = false
+                override val sameBirthDate = true
+            },
+        )
 
         val result = service.getGoodwillRecipientHistory(GoodwillRecipient(" Max", "Muster ", LocalDate.of(1990, 5, 1)))
 
@@ -1148,12 +1165,24 @@ internal class DistributionServiceTest {
             GoodwillPackageMatch.SIMILAR_NAME,
             GoodwillPackageMatch.OTHER_BIRTH_DATE,
         )
+        assertThat(result.customers).containsExactly(
+            GoodwillCustomerMatchItem(
+                customerId = 4711,
+                firstname = "Max",
+                lastname = "Muster",
+                birthDate = LocalDate.of(1990, 5, 1),
+                mainPerson = false,
+                validUntil = LocalDate.of(2027, 1, 31),
+                locked = true,
+                match = GoodwillPackageMatch.SIMILAR_NAME,
+            ),
+        )
         verify {
             auditLogWriter.record(
                 AuditLogWriter.PendingEntry(
                     entityType = AuditScope.GOODWILL_RECIPIENT_HISTORY_ENTITY_TYPE,
                     entityId = null,
-                    businessKey = "3 Treffer",
+                    businessKey = "3 Treffer, 1 Kunden",
                     operation = AuditOperation.READ,
                     changedFields = emptyMap(),
                 ),

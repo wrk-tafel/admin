@@ -27,6 +27,7 @@ import at.wrk.tafel.admin.backend.modules.distribution.events.FoodHandoutStarted
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.DistributionCloseResponse
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.DistributionItem
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.DistributionUpdateResponse
+import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillCustomerMatchItem
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillPackageItem
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillPackageListItem
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillPackageMatch
@@ -282,8 +283,11 @@ class DistributionService(
 
     /**
      * Every earlier goodwill package of [recipient] still on record (the retention job forgets them
-     * after a year), newest first - including one handed out in the running distribution. Matching is
-     * described at [DistributionHouseholdRepository.findGoodwillPackagesOfRecipient].
+     * after a year), newest first - including one handed out in the running distribution - and the
+     * registered persons who may be the same person, so someone who already is a customer gets a
+     * normal check-in instead. Matching is described at
+     * [DistributionHouseholdRepository.findGoodwillPackagesOfRecipient] and
+     * [HouseholdRepository.findPersonsMatchingGoodwillRecipient].
      *
      * Not read-only: every lookup is recorded in `audit_log`
      * ([AuditScope.GOODWILL_RECIPIENT_HISTORY_ENTITY_TYPE], keyed by the number of matches, not the
@@ -303,23 +307,41 @@ class DistributionService(
                 lastname = it.lastname,
                 birthDate = it.birthDate,
                 personCount = it.personCount ?: 1,
-                match = when {
-                    it.sameBirthDate != true -> GoodwillPackageMatch.OTHER_BIRTH_DATE
-                    it.exactName -> GoodwillPackageMatch.SAME
-                    else -> GoodwillPackageMatch.SIMILAR_NAME
-                },
+                match = goodwillMatchOf(exactName = it.exactName, sameBirthDate = it.sameBirthDate),
+            )
+        }
+        val customers = householdRepository.findPersonsMatchingGoodwillRecipient(
+            firstname = recipient.firstname.trim(),
+            lastname = recipient.lastname.trim(),
+            birthDate = recipient.birthDate,
+        ).map {
+            GoodwillCustomerMatchItem(
+                customerId = it.householdId,
+                firstname = it.firstname,
+                lastname = it.lastname,
+                birthDate = it.birthDate,
+                mainPerson = it.mainPerson,
+                validUntil = it.validUntil,
+                locked = it.locked,
+                match = goodwillMatchOf(exactName = it.exactName, sameBirthDate = it.sameBirthDate),
             )
         }
         auditLogWriter.record(
             AuditLogWriter.PendingEntry(
                 entityType = AuditScope.GOODWILL_RECIPIENT_HISTORY_ENTITY_TYPE,
                 entityId = null,
-                businessKey = "${items.size} Treffer",
+                businessKey = "${items.size} Treffer, ${customers.size} Kunden",
                 operation = AuditOperation.READ,
                 changedFields = emptyMap(),
             ),
         )
-        return GoodwillRecipientHistoryResponse(items = items)
+        return GoodwillRecipientHistoryResponse(items = items, customers = customers)
+    }
+
+    private fun goodwillMatchOf(exactName: Boolean, sameBirthDate: Boolean?): GoodwillPackageMatch = when {
+        sameBirthDate != true -> GoodwillPackageMatch.OTHER_BIRTH_DATE
+        exactName -> GoodwillPackageMatch.SAME
+        else -> GoodwillPackageMatch.SIMILAR_NAME
     }
 
     /**

@@ -9,6 +9,7 @@ import at.wrk.tafel.admin.backend.database.model.distribution.DistributionEntity
 import at.wrk.tafel.admin.backend.database.model.distribution.DistributionHouseholdEntity
 import at.wrk.tafel.admin.backend.database.model.distribution.DistributionHouseholdRepository
 import at.wrk.tafel.admin.backend.database.model.household.HouseholdEntity
+import at.wrk.tafel.admin.backend.database.model.household.HouseholdRepository
 import at.wrk.tafel.admin.backend.database.model.person.PersonEntity
 import at.wrk.tafel.admin.backend.database.model.staticdata.CountryEntity
 import at.wrk.tafel.admin.backend.modules.dashboard.internal.DashboardService
@@ -53,6 +54,9 @@ class DistributionTicketQueriesIT : TafelBaseIntegrationTest() {
 
     @Autowired
     private lateinit var dashboardService: DashboardService
+
+    @Autowired
+    private lateinit var householdRepository: HouseholdRepository
 
     private lateinit var distribution: DistributionEntity
     private lateinit var tickets: List<DistributionHouseholdEntity>
@@ -225,6 +229,37 @@ class DistributionTicketQueriesIT : TafelBaseIntegrationTest() {
         assertThat(found.map { it.ticketNumber }).containsExactly(31, 32, 33)
         assertThat(found.map { it.exactName to it.sameBirthDate }).containsExactly(false to true, true to true, true to false)
         assertThat(found.first().distributionStartedAt.toLocalDate()).isEqualTo(LocalDate.now().minusWeeks(1))
+    }
+
+    @Test
+    fun `finds the registered persons a goodwill recipient may be, main or additional, despite typos`() {
+        val household = tickets[0].household!!
+        val main = household.persons.first { it.isMainPerson }
+        val member = PersonEntity(household = household, country = country, isMainPerson = false)
+        member.firstname = "Mohamed"
+        member.lastname = "Beispiel"
+        member.birthDate = LocalDate.of(2001, 7, 8)
+        household.persons.add(member)
+        testEntityManager.persist(member)
+        testEntityManager.flush()
+        testEntityManager.clear()
+
+        // a typo in the first name, same birth date
+        val byTypo = householdRepository.findPersonsMatchingGoodwillRecipient(main.firstname!!.dropLast(1), main.lastname!!, main.birthDate!!)
+        // first and last name swapped, a different spelling, the additional person of the household
+        val bySpelling = householdRepository.findPersonsMatchingGoodwillRecipient("Beispiel", "Mohammed", LocalDate.of(2001, 7, 8))
+        // the exact name with another birth date
+        val byName = householdRepository.findPersonsMatchingGoodwillRecipient("Mohamed", "Beispiel", LocalDate.of(2001, 8, 7))
+        val nobody = householdRepository.findPersonsMatchingGoodwillRecipient("Mohamed", "Anders", LocalDate.of(2001, 7, 8))
+
+        assertThat(byTypo.map { Triple(it.householdId, it.mainPerson, it.exactName to it.sameBirthDate) })
+            .containsExactly(Triple(household.householdId, true, false to true))
+        assertThat(bySpelling.map { Triple(it.householdId, it.mainPerson, it.exactName to it.sameBirthDate) })
+            .containsExactly(Triple(household.householdId, false, false to true))
+        assertThat(byName.map { it.exactName to it.sameBirthDate }).containsExactly(true to false)
+        assertThat(byName.single().validUntil).isEqualTo(household.validUntil)
+        assertThat(byName.single().locked).isFalse()
+        assertThat(nobody).isEmpty()
     }
 
     @Test
