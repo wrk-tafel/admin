@@ -144,3 +144,26 @@ data class DistributionCloseResponse(
     fun isInvalid(): Boolean = errors.isNotEmpty() || warnings.isNotEmpty()
     fun hasOnlyWarnings(): Boolean = errors.isEmpty() && warnings.isNotEmpty()
 }
+
+/** The "Kulanzpakete" list: an optional name to search for, and the page. */
+@ExcludeFromTestCoverage
+data class GoodwillPackageSearchRequest(
+    @field:Size(max = 200)
+    val searchInput: String? = null,
+    val page: Int? = null,
+    val pageSize: Int? = null,
+)
+
+/** One goodwill package in the "Kulanzpakete" list. */
+@ExcludeFromTestCoverage
+data class GoodwillPackageListItem(
+    /** The day the distribution was started. */
+    val distributionDate: LocalDate,
+    val ticketNumber: Int,
+    /** `null` once the retention job cleared the recipient - likewise [lastname] and [birthDate]. */
+    val firstname: String?,
+    val lastname: String?,
+    val birthDate: LocalDate?,
+    val personCount: Int,
+    val infantCount: Int,
+)

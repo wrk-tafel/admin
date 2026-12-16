@@ -1,5 +1,6 @@
 package at.wrk.tafel.admin.backend.modules.distribution
 
+import at.wrk.tafel.admin.backend.common.api.PagedResponse
 import at.wrk.tafel.admin.backend.common.api.TafelActiveDistributionRequired
 import at.wrk.tafel.admin.backend.common.http.ContentDispositionUtil
 import at.wrk.tafel.admin.backend.database.common.sseoutbox.SseOutboxService
@@ -125,6 +126,20 @@ class DistributionController(
 
         return ResponseEntity.status(HttpStatus.CREATED).build()
     }
+
+    /**
+     * The "Kulanzpakete" list under "Auswertungen" - a search, so the term travels in the body (ADR-0057).
+     * Not tied to a running distribution: it spans every one.
+     */
+    @PostMapping("/goodwill-tickets/search")
+    @PreAuthorize("hasAuthority('CHECKIN')")
+    fun searchGoodwillPackages(
+        @Valid @RequestBody searchRequest: GoodwillPackageSearchRequest,
+    ): PagedResponse<GoodwillPackageListItem> = service.searchGoodwillPackages(
+        searchInput = searchRequest.searchInput,
+        page = searchRequest.page,
+        pageSize = searchRequest.pageSize,
+    )
 
     /**
      * Earlier goodwill packages of one person - asked by check-in before handing out another one. A

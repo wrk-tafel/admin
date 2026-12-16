@@ -153,7 +153,8 @@ jobs:
               /anmeldung/scanner,
               /anmeldung/annahme,
               /anmeldung/ticketmonitor-steuerung,
-              /anmeldung/ticketmonitor
+              /anmeldung/ticketmonitor,
+              /anmeldung/kulanzpakete
           - name: kunden
             urls: >-
               /kunden/suchen,

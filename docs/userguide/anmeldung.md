@@ -42,7 +42,15 @@ Ein Kulanzpaket verhält sich danach wie jedes andere Ticket, mit diesen Untersc
 - Auf der **Kundenliste** steht es an seiner Ticket-Nummer, in der Spalte der Kundennummer mit "Kulanz", und zählt bei der Anzahl der Haushalte und Personen mit.
 - In der **Übersicht** zählt es als angemeldetes Ticket mit seinen Personen.
 - Die Suche nach einer Ticket-Nummer in der Kundensuche meldet bei einem Kulanzpaket "Ticket … ist ein Kulanzpaket ohne Kundennummer.", da es keinen Kunden zum Öffnen gibt.
+- Unter **Kunden → Auswertungen → Kulanzpakete** sind alle ausgegebenen Kulanzpakete aufgelistet, siehe [Kulanzpakete-Liste](#kulanzpakete-liste).
 - Im **Tagesreport** und im Statistik-Export werden Kulanzpakete als eigene Zahl geführt ("Kulanzpakete / Personen"), nicht als Haushalte – in die Auswertungen nach Alter, Herkunftsland und Haushaltsgröße fließen sie nicht ein, da zu den Personen nichts weiter bekannt ist. Bei den versorgten Personen im Statistik-Export sind sie mitgezählt.
+
+<a id="kulanzpakete-liste"></a>
+### Kulanzpakete-Liste
+
+Unter **Kunden → Auswertungen → Kulanzpakete** werden alle ausgegebenen Kulanzpakete aufgelistet, die neueste Ausgabe zuerst – mit Datum der Ausgabe, Ticket-Nummer, Name, Geburtsdatum und Personenanzahl (samt Kleinkindern unter 3 Jahren). Über das Feld **Name suchen** lässt sich die Liste auf einen Namen eingrenzen; Groß-/Kleinschreibung, Umlaute und "ß"/"ss" spielen dabei keine Rolle. Die Seite steht allen Benutzern mit der Berechtigung für die Kunden-Annahme zur Verfügung.
+
+Ist bei einem Paket die Aufbewahrungsfrist von einem Jahr abgelaufen, steht statt des Namens "gelöscht" – das Paket selbst bleibt für die Statistik in der Liste.
 
 ## Scanner
 

@@ -1,5 +1,6 @@
 package at.wrk.tafel.admin.backend.modules.distribution
 
+import at.wrk.tafel.admin.backend.common.api.PagedResponse
 import at.wrk.tafel.admin.backend.database.common.sseoutbox.SseOutboxService
 import at.wrk.tafel.admin.backend.database.model.distribution.DistributionEntity
 import at.wrk.tafel.admin.backend.modules.distribution.DistributionController.Companion.DISTRIBUTION_UPDATE_NOTIFICATION_NAME
@@ -309,6 +310,16 @@ internal class DistributionControllerTest {
                 recipient = GoodwillRecipient("Max", "Muster", LocalDate.of(1990, 5, 1)),
             )
         }
+    }
+
+    @Test
+    fun `search goodwill packages`() {
+        val result = PagedResponse<GoodwillPackageListItem>(items = emptyList(), totalCount = 0, currentPage = 1, totalPages = 0, pageSize = 10)
+        every { service.searchGoodwillPackages("Muster", 1, 10) } returns result
+
+        val response = controller.searchGoodwillPackages(GoodwillPackageSearchRequest(searchInput = "Muster", page = 1, pageSize = 10))
+
+        assertThat(response).isEqualTo(result)
     }
 
     @Test

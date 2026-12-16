@@ -15,6 +15,7 @@ import localShippingIcon from '@material-symbols/svg-400/outlined/local_shipping
 import inventory2Icon from '@material-symbols/svg-400/outlined/inventory_2-fill.svg';
 import personIcon from '@material-symbols/svg-400/outlined/person-fill.svg';
 import lockIcon from '@material-symbols/svg-400/outlined/lock-fill.svg';
+import volunteerActivismIcon from '@material-symbols/svg-400/outlined/volunteer_activism-fill.svg';
 import lockPersonIcon from '@material-symbols/svg-400/outlined/lock_person-fill.svg';
 import monitoringIcon from '@material-symbols/svg-400/outlined/monitoring-fill.svg';
 import historyIcon from '@material-symbols/svg-400/outlined/history-fill.svg';
@@ -60,6 +61,7 @@ export function registerNavigationIcons(): void {
     inventory_2: inventory2Icon,
     person: personIcon,
     lock: lockIcon,
+    volunteer_activism: volunteerActivismIcon,
     lock_person: lockPersonIcon,
     monitoring: monitoringIcon,
     history: historyIcon,
@@ -304,6 +306,12 @@ export const navigationMenuItems: ITafelNavData[] = [
         url: '/kunden/gesperrt',
         icon: 'lock',
         permissions: ['CUSTOMER']
+      },
+      {
+        name: 'Kulanzpakete',
+        url: '/anmeldung/kulanzpakete',
+        icon: 'volunteer_activism',
+        permissions: ['CHECKIN']
       }
     ]
   },

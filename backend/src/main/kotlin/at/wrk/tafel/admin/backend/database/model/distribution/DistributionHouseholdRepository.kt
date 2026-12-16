@@ -1,6 +1,8 @@
 package at.wrk.tafel.admin.backend.database.model.distribution
 
 import at.wrk.tafel.admin.backend.database.model.household.HouseholdEntity
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
@@ -146,6 +148,21 @@ interface DistributionHouseholdRepository : JpaRepository<DistributionHouseholdE
     ): List<GoodwillPackageMatchRow>
 
     /**
+     * Every goodwill package, newest distribution first - the "Kulanzpakete" list under
+     * "Auswertungen". [searchInput] narrows it to packages whose recipient's name contains it, both
+     * sides folded by `fold_search_text` like every other search (ADR-0071); `null` lists them all,
+     * including the ones whose name the retention job has cleared already.
+     */
+    @Query(
+        value = LIST_GOODWILL_PACKAGES_SELECT + LIST_GOODWILL_PACKAGES_WHERE +
+            " order by d.started_at desc, dh.ticket_number asc",
+        countQuery = "select count(*) from distributions_households dh join distributions d on d.id = dh.distribution_id " +
+            LIST_GOODWILL_PACKAGES_WHERE,
+        nativeQuery = true,
+    )
+    fun findGoodwillPackages(@Param("searchInput") searchInput: String?, pageable: Pageable): Page<GoodwillPackageListRow>
+
+    /**
      * Forgets who received the goodwill packages of every distribution started before [cutoff] -
      * the packages themselves stay, with their person counts, for the statistics. Returns how many
      * were cleared. See `GoodwillRecipientRetentionService`.
@@ -164,4 +181,22 @@ interface DistributionHouseholdRepository : JpaRepository<DistributionHouseholdE
         nativeQuery = true,
     )
     fun clearGoodwillRecipientsOfDistributionsStartedBefore(@Param("cutoff") cutoff: LocalDateTime): Int
+
+    companion object {
+        const val LIST_GOODWILL_PACKAGES_SELECT = """
+            select d.started_at as distributionStartedAt, dh.ticket_number as ticketNumber,
+                   dh.goodwill_firstname as firstname, dh.goodwill_lastname as lastname,
+                   dh.goodwill_birth_date as birthDate, dh.goodwill_person_count as personCount,
+                   dh.goodwill_infant_count as infantCount
+            from distributions_households dh
+                     join distributions d on d.id = dh.distribution_id
+        """
+
+        const val LIST_GOODWILL_PACKAGES_WHERE = """
+            where dh.goodwill = true
+              and (cast(:searchInput as text) is null
+                  or fold_search_text(concat(dh.goodwill_firstname, ' ', dh.goodwill_lastname))
+                      like '%' || fold_search_text(cast(:searchInput as text)) || '%')
+        """
+    }
 }

@@ -95,6 +95,16 @@ describe('DistributionApiService', () => {
     expect(result).toEqual(response);
   });
 
+  it('search goodwill packages sends the term in the body', () => {
+    apiService.searchGoodwillPackages({searchInput: 'Muster', page: 2, pageSize: 25}).subscribe();
+
+    const req = httpMock.expectOne({method: 'POST', url: '/distributions/goodwill-tickets/search'});
+    req.flush({items: [], totalCount: 0, currentPage: 2, totalPages: 0, pageSize: 25});
+    httpMock.verify();
+
+    expect(req.request.body).toEqual({searchInput: 'Muster', page: 2, pageSize: 25});
+  });
+
   it('delete goodwill ticket', () => {
     apiService.deleteGoodwillTicket(7).subscribe();
 

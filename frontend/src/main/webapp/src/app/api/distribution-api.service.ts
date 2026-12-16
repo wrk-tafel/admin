@@ -1,3 +1,4 @@
+import {PagedResponse} from '../common/api/paged-response';
 import {HttpClient, HttpContext, HttpParams, HttpResponse} from '@angular/common/http';
 import {inject, Service} from '@angular/core';
 import {Observable} from 'rxjs';
@@ -42,6 +43,11 @@ export class DistributionApiService {
    */
   getGoodwillRecipientHistory(request: GoodwillRecipientSearchRequest): Observable<GoodwillRecipientHistoryResponse> {
     return this.http.post<GoodwillRecipientHistoryResponse>('/distributions/goodwill-tickets/recipient-history', request);
+  }
+
+  /** The "Kulanzpakete" list - a search, so the name travels in the body rather than the URL. */
+  searchGoodwillPackages(request: GoodwillPackageSearchRequest): Observable<PagedResponse<GoodwillPackageListItem>> {
+    return this.http.post<PagedResponse<GoodwillPackageListItem>>('/distributions/goodwill-tickets/search', request);
   }
 
   deleteGoodwillTicket(ticketNumber: number): Observable<void> {
@@ -154,4 +160,22 @@ export interface SaveDistributionNotesRequest {
 export interface DistributionCloseValidationResult {
   errors: string[];
   warnings: string[];
+}
+
+export interface GoodwillPackageSearchRequest {
+  searchInput: string | null;
+  page: number;
+  pageSize: number;
+}
+
+export interface GoodwillPackageListItem {
+  /** `yyyy-MM-dd`, the day the distribution was started. */
+  distributionDate: string;
+  ticketNumber: number;
+  /** `null` once the name was deleted after the retention period - likewise `lastname` and `birthDate`. */
+  firstname: string | null;
+  lastname: string | null;
+  birthDate: string | null;
+  personCount: number;
+  infantCount: number;
 }

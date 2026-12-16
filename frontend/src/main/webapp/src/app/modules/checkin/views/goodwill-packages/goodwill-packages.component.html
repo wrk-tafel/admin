@@ -1,0 +1,103 @@
+<mat-card>
+  <mat-card-header class="text-xl font-bold">Kulanzpakete</mat-card-header>
+  <mat-card-content>
+    <p class="mb-4">Alle ausgegebenen Kulanzpakete, die neueste Ausgabe zuerst. Name und Geburtsdatum werden nach einem Jahr
+      automatisch gelöscht, das Paket selbst bleibt für die Statistik in der Liste.</p>
+
+    <mat-form-field class="w-full md:w-96">
+      <mat-label>Name suchen</mat-label>
+      <input testid="goodwill-search-input" matInput type="search" maxlength="200" autocomplete="off"
+             [ngModel]="searchInput()" (ngModelChange)="onSearchInput($event)">
+    </mat-form-field>
+
+    <!-- Permanently in the DOM and only ever refilled: a live region that is inserted together
+         with its text is not reliably announced. -->
+    <div class="sr-only" role="status" testid="goodwill-announcement">{{ announcement() }}</div>
+
+    @if (failed()) {
+      <p class="mt-4 text-red-600" role="alert" testid="goodwill-error">Die Kulanzpakete konnten nicht geladen werden.</p>
+    } @else if (initialLoading()) {
+      <p class="mt-4" testid="goodwill-loading">Wird geladen ...</p>
+    } @else if ((data()?.items?.length ?? 0) === 0) {
+      <h2 class="tafel-h4 font-bold mt-4" testid="goodwill-empty">
+        @if (searchInput().trim()) {
+          Kein Kulanzpaket für diesen Namen gefunden
+        } @else {
+          Es wurde noch kein Kulanzpaket ausgegeben
+        }
+      </h2>
+    } @else {
+      <div class="hidden md:block">
+        <table mat-table [dataSource]="data()!.items" class="min-w-full" aria-label="Liste der Kulanzpakete">
+          <ng-container matColumnDef="distributionDate">
+            <th mat-header-cell *matHeaderCellDef class="px-6 py-2 text-left">Ausgabe</th>
+            <td mat-cell *matCellDef="let item; let i = index" [attr.testid]="'goodwill-date-' + i" class="px-4 py-2">
+              {{ item.distributionDate | date : 'dd.MM.yyyy' }}
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="ticketNumber">
+            <th mat-header-cell *matHeaderCellDef class="px-6 py-2 text-left">Ticket</th>
+            <td mat-cell *matCellDef="let item; let i = index" [attr.testid]="'goodwill-ticket-' + i" class="px-4 py-2">{{ item.ticketNumber }}</td>
+          </ng-container>
+          <ng-container matColumnDef="name">
+            <th mat-header-cell *matHeaderCellDef class="px-6 py-2 text-left">Name</th>
+            <td mat-cell *matCellDef="let item; let i = index" [attr.testid]="'goodwill-name-' + i" class="px-4 py-2">
+              @if (nameOf(item); as name) {
+                {{ name }}
+              } @else {
+                <span class="italic text-slate-600">gelöscht</span>
+              }
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="birthDate">
+            <th mat-header-cell *matHeaderCellDef class="px-6 py-2 text-left">Geburtsdatum</th>
+            <td mat-cell *matCellDef="let item; let i = index" [attr.testid]="'goodwill-birthdate-' + i" class="px-4 py-2">
+              {{ item.birthDate ? (item.birthDate | date : 'dd.MM.yyyy') : '-' }}
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="persons">
+            <th mat-header-cell *matHeaderCellDef class="px-6 py-2 text-left">Personen</th>
+            <td mat-cell *matCellDef="let item; let i = index" [attr.testid]="'goodwill-persons-' + i" class="px-4 py-2">
+              {{ item.personCount }}@if (item.infantCount > 0) { (davon {{ item.infantCount }} unter 3 Jahren)}
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: displayedColumns;" testid="goodwill-row"></tr>
+        </table>
+      </div>
+
+      <div class="block md:hidden">
+        <div class="flex flex-col gap-4">
+          @for (item of data()!.items; track $index) {
+            <mat-card testid="goodwill-card">
+              <mat-card-header class="font-semibold">
+                {{ item.distributionDate | date : 'dd.MM.yyyy' }} - Ticket {{ item.ticketNumber }}
+              </mat-card-header>
+              <mat-card-content>
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="font-bold">Name:</div>
+                  <div>
+                    @if (nameOf(item); as name) {
+                      {{ name }}
+                    } @else {
+                      <span class="italic text-slate-600">gelöscht</span>
+                    }
+                  </div>
+                  <div class="font-bold">Geburtsdatum:</div>
+                  <div>{{ item.birthDate ? (item.birthDate | date : 'dd.MM.yyyy') : '-' }}</div>
+                  <div class="font-bold">Personen:</div>
+                  <div>{{ item.personCount }}@if (item.infantCount > 0) { (davon {{ item.infantCount }} unter 3 Jahren)}</div>
+                </div>
+              </mat-card-content>
+            </mat-card>
+          }
+        </div>
+      </div>
+
+      <mat-paginator class="tafel-paginator-responsive mt-4" [length]="data()!.totalCount" [pageSize]="data()!.pageSize"
+                     [pageIndex]="data()!.currentPage - 1" [pageSizeOptions]="pageSizeOptions" [showFirstLastButtons]="true"
+                     (page)="onPage($event)"></mat-paginator>
+    }
+  </mat-card-content>
+</mat-card>

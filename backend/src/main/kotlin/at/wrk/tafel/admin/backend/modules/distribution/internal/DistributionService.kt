@@ -1,5 +1,7 @@
 package at.wrk.tafel.admin.backend.modules.distribution.internal
 
+import at.wrk.tafel.admin.backend.common.api.PagedResponse
+import at.wrk.tafel.admin.backend.common.api.PaginationDefaults
 import at.wrk.tafel.admin.backend.common.auth.model.TafelAuthentication
 import at.wrk.tafel.admin.backend.common.pdf.PDFService
 import at.wrk.tafel.admin.backend.common.sanitizeForLog
@@ -26,6 +28,7 @@ import at.wrk.tafel.admin.backend.modules.distribution.internal.model.Distributi
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.DistributionItem
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.DistributionUpdateResponse
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillPackageItem
+import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillPackageListItem
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillPackageMatch
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillRecipient
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillRecipientHistoryResponse
@@ -36,6 +39,7 @@ import at.wrk.tafel.admin.backend.modules.distribution.internal.ticket.TicketScr
 import org.apache.commons.io.IOUtils
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.data.domain.PageRequest
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Service
@@ -316,6 +320,47 @@ class DistributionService(
             ),
         )
         return GoodwillRecipientHistoryResponse(items = items)
+    }
+
+    /**
+     * The "Kulanzpakete" list under "Auswertungen", newest distribution first, optionally narrowed to
+     * a recipient's name (see [DistributionHouseholdRepository.findGoodwillPackages]). Every call is
+     * recorded in `audit_log` as a read of [AuditScope.GOODWILL_PACKAGE_LIST_ENTITY_TYPE], without
+     * the search term - which is why this isn't read-only either.
+     */
+    @Transactional
+    fun searchGoodwillPackages(searchInput: String?, page: Int?, pageSize: Int?): PagedResponse<GoodwillPackageListItem> {
+        val term = searchInput?.trim()?.takeIf { it.isNotEmpty() }
+        val pageRequest = PageRequest.of(PaginationDefaults.resolvePageIndex(page), PaginationDefaults.resolvePageSize(pageSize))
+        val result = distributionHouseholdRepository.findGoodwillPackages(term, pageRequest)
+
+        auditLogWriter.record(
+            AuditLogWriter.PendingEntry(
+                entityType = AuditScope.GOODWILL_PACKAGE_LIST_ENTITY_TYPE,
+                entityId = null,
+                businessKey = listOfNotNull("Suche".takeIf { term != null }, "${result.totalElements} Treffer").joinToString(", "),
+                operation = AuditOperation.READ,
+                changedFields = emptyMap(),
+            ),
+        )
+
+        return PagedResponse(
+            items = result.content.map {
+                GoodwillPackageListItem(
+                    distributionDate = it.distributionStartedAt.toLocalDate(),
+                    ticketNumber = it.ticketNumber,
+                    firstname = it.firstname,
+                    lastname = it.lastname,
+                    birthDate = it.birthDate,
+                    personCount = it.personCount ?: 1,
+                    infantCount = it.infantCount ?: 0,
+                )
+            },
+            totalCount = result.totalElements,
+            currentPage = pageRequest.pageNumber + 1,
+            totalPages = result.totalPages,
+            pageSize = pageRequest.pageSize,
+        )
     }
 
     /**

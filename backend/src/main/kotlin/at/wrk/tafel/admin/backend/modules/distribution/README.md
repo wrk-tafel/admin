@@ -50,7 +50,7 @@ block over the actually-open one from another's.
 
 ### DistributionService (`internal/DistributionService.kt`)
 The core service. Notable methods: `createNewDistribution()`, `assignHouseholdToDistribution()`,
-`assignGoodwillTicket()` / `deleteGoodwillTicket()` / `getGoodwillRecipientHistory()` (goodwill packages, see above),
+`assignGoodwillTicket()` / `deleteGoodwillTicket()` / `getGoodwillRecipientHistory()` / `searchGoodwillPackages()` (goodwill packages, see above),
 `getCurrentTicketNumber()` / `closeCurrentTicketAndGetNext()` / `skipCurrentTicketAndGetNext()` /
 `reopenAndGetPreviousTicket()` / `deleteCurrentTicket()` (the ticket queue workflow),
 `getHouseholdIdForTicketNumber()`, `validateClose()` / `closeDistribution()`,
@@ -59,7 +59,7 @@ and `sendMails()` (manual re-send, see below).
 
 ### Controllers
 - **DistributionController** — `/api/distributions*`: list, create, close, notes, statistics,
-  goodwill packages (`POST /goodwill-tickets`, `DELETE /goodwill-tickets/{ticketNumber}`, `POST /goodwill-tickets/recipient-history`), household-list PDF, manual mail re-send, and the `distribution` SSE topic (`DistributionSseTopic`) that pushes
+  goodwill packages (`POST /goodwill-tickets`, `DELETE /goodwill-tickets/{ticketNumber}`, `POST /goodwill-tickets/recipient-history`, `POST /goodwill-tickets/search` for the "Kulanzpakete" list), household-list PDF, manual mail re-send, and the `distribution` SSE topic (`DistributionSseTopic`) that pushes
   `DistributionUpdateResponse` whenever the current distribution starts/ends. The response also
   carries `registeredCustomers` (the header's live count): the stream re-sends it whenever the
   count changes, driven by the `dashboard_update` notification, so the header needs no stream of its own.

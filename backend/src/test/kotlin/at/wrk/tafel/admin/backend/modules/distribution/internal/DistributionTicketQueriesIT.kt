@@ -22,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager
+import org.springframework.data.domain.PageRequest
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -224,6 +225,25 @@ class DistributionTicketQueriesIT : TafelBaseIntegrationTest() {
         assertThat(found.map { it.ticketNumber }).containsExactly(31, 32, 33)
         assertThat(found.map { it.exactName to it.sameBirthDate }).containsExactly(false to true, true to true, true to false)
         assertThat(found.first().distributionStartedAt.toLocalDate()).isEqualTo(LocalDate.now().minusWeeks(1))
+    }
+
+    @Test
+    fun `lists the goodwill packages newest first and searches the folded name`() {
+        persistEarlierGoodwillPackage(LocalDateTime.now().minusWeeks(1), ticketNumber = 31, firstname = "Jürgen", lastname = "Groß", birthDate = LocalDate.of(1980, 2, 3))
+        persistEarlierGoodwillPackage(LocalDateTime.now().minusWeeks(2), ticketNumber = 32, firstname = "Anna", lastname = "Andere", birthDate = LocalDate.of(1980, 2, 3))
+        val cleared = persistEarlierGoodwillPackage(LocalDateTime.now().minusYears(2), ticketNumber = 33, firstname = "Alt", lastname = "Alt", birthDate = LocalDate.of(1980, 2, 3))
+        testEntityManager.flush()
+        repository.clearGoodwillRecipientsOfDistributionsStartedBefore(LocalDateTime.now().minusYears(1))
+        testEntityManager.clear()
+
+        val all = repository.findGoodwillPackages(null, PageRequest.of(0, 2))
+        val found = repository.findGoodwillPackages("jurgen gross", PageRequest.of(0, 10))
+
+        assertThat(all.totalElements).isEqualTo(3)
+        assertThat(all.content.map { it.ticketNumber }).containsExactly(31, 32)
+        assertThat(found.content.map { it.ticketNumber }).containsExactly(31)
+        assertThat(found.content.single().lastname).isEqualTo("Groß")
+        assertThat(repository.findGoodwillPackages(null, PageRequest.of(1, 2)).content.single().ticketNumber).isEqualTo(cleared.ticketNumber)
     }
 
     @Test

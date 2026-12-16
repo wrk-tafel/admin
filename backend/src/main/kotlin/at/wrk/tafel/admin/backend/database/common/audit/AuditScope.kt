@@ -65,6 +65,13 @@ object AuditScope {
     const val GOODWILL_RECIPIENT_HISTORY_ENTITY_TYPE = "GoodwillRecipientHistory"
 
     /**
+     * The "Kulanzpakete" list under "Auswertungen" - see `DistributionService.searchGoodwillPackages`.
+     * Keyed by the number of hits and whether a search term was given, never the term itself: it is a
+     * name, and `audit_log` must not keep it past the goodwill retention window.
+     */
+    const val GOODWILL_PACKAGE_LIST_ENTITY_TYPE = "GoodwillPackageList"
+
+    /**
      * An employee's data-takeout read - see
      * [at.wrk.tafel.admin.backend.modules.base.employee.internal.EmployeeExportService]. Shares its
      * string value with the [EmployeeEntity] entry in [auditedEntities] below, so the export's
@@ -244,6 +251,7 @@ object AuditScope {
                 SCANNER_FILE_ENTITY_TYPE,
                 DISTRIBUTION_HOUSEHOLD_LIST_ENTITY_TYPE,
                 GOODWILL_RECIPIENT_HISTORY_ENTITY_TYPE,
+                GOODWILL_PACKAGE_LIST_ENTITY_TYPE,
                 EMPLOYEE_EXPORT_ENTITY_TYPE,
                 AUDIT_LOG_QUERY_ENTITY_TYPE,
                 HOUSEHOLDS_ABOVE_LIMIT_ENTITY_TYPE,

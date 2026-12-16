@@ -9,6 +9,7 @@ import at.wrk.tafel.admin.backend.database.common.lock.AdvisoryLockKey
 import at.wrk.tafel.admin.backend.database.common.lock.AdvisoryLockService
 import at.wrk.tafel.admin.backend.database.model.auth.UserRepository
 import at.wrk.tafel.admin.backend.database.model.distribution.*
+import at.wrk.tafel.admin.backend.database.model.distribution.GoodwillPackageListRow
 import at.wrk.tafel.admin.backend.database.model.distribution.GoodwillPackageMatchRow
 import at.wrk.tafel.admin.backend.database.model.household.HouseholdEntity
 import at.wrk.tafel.admin.backend.database.model.household.HouseholdRepository
@@ -28,6 +29,7 @@ import at.wrk.tafel.admin.backend.modules.distribution.events.FoodHandoutStarted
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.DistributionItem
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.DistributionUpdateResponse
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillPackageItem
+import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillPackageListItem
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillPackageMatch
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillRecipient
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.HouseholdListItem
@@ -62,6 +64,8 @@ import org.junit.jupiter.api.*
 import org.junit.jupiter.api.extension.ExtendWith
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.data.domain.PageImpl
+import org.springframework.data.domain.PageRequest
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.core.context.SecurityContextHolder
@@ -1155,6 +1159,59 @@ internal class DistributionServiceTest {
                 ),
             )
         }
+    }
+
+    @Test
+    fun `search goodwill packages pages the list and audits the read without the search term`() {
+        val row = object : GoodwillPackageListRow {
+            override val distributionStartedAt = LocalDateTime.of(2026, 11, 3, 8, 0)
+            override val ticketNumber = 12
+            override val firstname: String? = null
+            override val lastname: String? = null
+            override val birthDate: LocalDate? = null
+            override val personCount = 3
+            override val infantCount = 1
+        }
+        every { distributionHouseholdRepository.findGoodwillPackages("Muster", PageRequest.of(1, 25)) } returns
+            PageImpl(listOf(row), PageRequest.of(1, 25), 26)
+
+        val result = service.searchGoodwillPackages(" Muster ", page = 2, pageSize = 25)
+
+        assertThat(result.items).containsExactly(
+            GoodwillPackageListItem(
+                distributionDate = LocalDate.of(2026, 11, 3),
+                ticketNumber = 12,
+                firstname = null,
+                lastname = null,
+                birthDate = null,
+                personCount = 3,
+                infantCount = 1,
+            ),
+        )
+        assertThat(result.totalCount).isEqualTo(26)
+        assertThat(result.currentPage).isEqualTo(2)
+        assertThat(result.totalPages).isEqualTo(2)
+        assertThat(result.pageSize).isEqualTo(25)
+        verify {
+            auditLogWriter.record(
+                AuditLogWriter.PendingEntry(
+                    entityType = AuditScope.GOODWILL_PACKAGE_LIST_ENTITY_TYPE,
+                    entityId = null,
+                    businessKey = "Suche, 26 Treffer",
+                    operation = AuditOperation.READ,
+                    changedFields = emptyMap(),
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun `search goodwill packages without a term lists them all`() {
+        every { distributionHouseholdRepository.findGoodwillPackages(null, any()) } returns PageImpl(emptyList())
+
+        service.searchGoodwillPackages("  ", page = null, pageSize = null)
+
+        verify { distributionHouseholdRepository.findGoodwillPackages(null, PageRequest.of(0, 10)) }
     }
 
     @Test
