@@ -92,6 +92,8 @@ Unter **Anmeldung → Ticket-Monitor** wird der Ablauf der Ticket-Ausgabe gesteu
 - **Monitor zeigt**: Ein Umschalter (Startzeit / Aktuelles Ticket) zeigt auf einen Blick, was der Kundenmonitor gerade anzeigt. Bei **Startzeit** erscheint zusätzlich das Eingabefeld für die Uhrzeit, ab der die Ticket-Nummern hochgezählt werden sollen, mit **Anzeigen** (oder Enter im Eingabefeld) zum Bestätigen. Die angezeigte Startzeit bleibt auch für einen erst danach geöffneten Monitor erhalten. **Aktuelles Ticket** springt sofort zur laufenden Ticket-Nummer.
 - **Live-Ansicht**: Maßstabsgetreue Vorschau (16:9) dessen, was auf dem Kundenmonitor angezeigt wird, mit einer Kennzeichnung, ob die Verbindung zum Monitor besteht. Über **Monitor öffnen** wird die Vollbildansicht (siehe unten) in einem neuen Fenster/Tab geöffnet, das z. B. auf einen zweiten Bildschirm gezogen werden kann.
 
+![Ticket-Monitor – Dialog "teilweise bezahlt"](images/anmeldung-ticketmonitor-teilweise-bezahlt.jpg)
+
 ## Ticket-Monitor – Vollbildansicht
 
 Die Vollbildansicht (`/anmeldung/ticketmonitor`) zeigt ausschließlich die aktuelle Ticket-Nummer in großer Schrift und ist für die Anzeige auf einem separaten Kundenbildschirm (z. B. einem Fernseher im Warteraum) gedacht.
