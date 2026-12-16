@@ -7,7 +7,7 @@ Administration system for food banks (Tafel) to manage customer registrations, f
 ## Features
 
 - **Customer Management** - Registration, income validation, duplicate detection, PDF ID card generation
-- **Food Distribution** - Distribution events with ticket numbering (1-999), customer check-in, and real-time ticket screen
+- **Food Distribution** - Distribution events with ticket numbering (1-999), customer check-in, goodwill packages for persons without a customer number, and real-time ticket screen
 - **Scanner Check-in** - QR code scanning for customer check-in via handheld scanners
 - **Logistics** - Routes, food collections, shelters, shops, and vehicle management
 - **Reporting** - Daily reports (PDF), statistics exports (CSV), demographic distributions
