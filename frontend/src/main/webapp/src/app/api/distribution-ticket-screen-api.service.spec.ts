@@ -92,4 +92,15 @@ describe('DistributionTicketScreenApiService', () => {
     expect(result).toEqual(response);
   });
 
+  it('show next ticket with a partial payment', () => {
+    const response: TicketScreenTicketResponse = {ticketNumber: 6, householdId: 102, pendingCostContribution: 30};
+    apiService.showNextTicket(false, 3).subscribe();
+
+    const req = httpMock.expectOne({method: 'POST', url: '/distributions/ticket-screen/show-next'});
+    expect(req.request.body).toEqual({costContributionPaid: false, costContributionPaidAmount: 3});
+
+    req.flush(response);
+    httpMock.verify();
+  });
+
 });

@@ -39,6 +39,9 @@ import {
   PayCostContributionDialogComponent
 } from '../../../../common/components/pay-cost-contribution-dialog/pay-cost-contribution-dialog.component';
 import {
+  PartialCostContributionDialogComponent
+} from '../../components/partial-cost-contribution-dialog/partial-cost-contribution-dialog.component';
+import {
   EditCostContributionDialogComponent
 } from '../../../../common/components/edit-cost-contribution-dialog/edit-cost-contribution-dialog.component';
 
@@ -139,7 +142,8 @@ export class TicketScreenControlComponent {
 
   /**
    * Keyboard shortcuts for the loop this screen exists for: Enter = "Weiter (bezahlt)",
-   * N = "Weiter (nicht bezahlt)" (see the on-screen legend next to the buttons). Ignored while a
+   * N = "Weiter (nicht bezahlt)", T = "Weiter (teilweise bezahlt)" (see the on-screen legend next
+   * to the buttons). Ignored while a
    * form field or a focusable control (button/link/toggle) has focus - so typing the start time or
    * an amount in a dialog isn't hijacked, and Enter/N on a focused button/toggle only trigger that
    * control - or while a dialog is open, and gated by the same conditions as the buttons themselves.
@@ -169,6 +173,9 @@ export class TicketScreenControlComponent {
     } else if (event.key === 'n' || event.key === 'N') {
       event.preventDefault();
       this.showNextTicket(false);
+    } else if (event.key === 't' || event.key === 'T') {
+      event.preventDefault();
+      this.showNextTicketPartiallyPaid();
     }
   }
 
@@ -247,6 +254,20 @@ export class TicketScreenControlComponent {
 
   showNextTicket(costContributionPaid: boolean) {
     this.advanceTicket(costContributionPaid);
+  }
+
+  /** The household paid only part of the cost contribution: asks for the amount, then closes the
+   *  ticket as unpaid with that amount recorded - so only the shortfall becomes pending debt when
+   *  the distribution closes. Cancelling the dialog leaves the ticket open. */
+  showNextTicketPartiallyPaid() {
+    if (this.isShowingNextTicket()) {
+      return;
+    }
+    this.dialog.open(PartialCostContributionDialogComponent).afterClosed().subscribe(amount => {
+      if (amount) {
+        this.advance(this.distributionTicketScreenApiService.showNextTicket(false, amount));
+      }
+    });
   }
 
   /** Closes the current ticket without a paid/unpaid decision - its household isn't there. "Ticket

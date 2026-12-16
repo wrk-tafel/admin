@@ -378,7 +378,7 @@ class HouseholdMergePlannerTest {
 
         assertThat(plan.distributionRowIdsToMove).isEmpty() // the winner is already on the target
         assertThat(plan.distributionRowIdsToDrop).containsExactly(sourceRow.id)
-        assertThat(plan.distributionFlagUpdates).containsEntry(targetRow.id, true to false)
+        assertThat(plan.distributionFlagUpdates).containsEntry(targetRow.id, HouseholdMergePlanner.DistributionRowFlags(processed = true, costContributionPaid = false))
         assertThat(plan.distributionCollisions.single().targetTicketNumber).isEqualTo(5)
         assertThat(plan.distributionCollisions.single().sourceTicketNumber).isEqualTo(9)
         assertThat(plan.distributionCollisions.single().sourceHouseholdId).isEqualTo(2L)
@@ -397,6 +397,22 @@ class HouseholdMergePlannerTest {
 
         assertThat(plan.distributionRowIdsToMove).containsExactly(source1Row.id)
         assertThat(plan.distributionRowIdsToDrop).containsExactly(source2Row.id)
-        assertThat(plan.distributionFlagUpdates).containsEntry(source1Row.id, true to true)
+        assertThat(plan.distributionFlagUpdates).containsEntry(source1Row.id, HouseholdMergePlanner.DistributionRowFlags(processed = true, costContributionPaid = true))
+    }
+
+    @Test
+    fun `a collision folds partial payments to the smallest amount, or none if a row paid nothing`() {
+        val target = household(1)
+        val source = household(2)
+        val distribution = distribution(1)
+        val targetRow = distributionRow(target, distribution, ticketNumber = 5, costContributionPaid = false).apply { costContributionPaidAmount = BigDecimal("3") }
+        val sourceRow = distributionRow(source, distribution, ticketNumber = 9, costContributionPaid = false).apply { costContributionPaidAmount = BigDecimal("2") }
+
+        val partialPlan = HouseholdMergePlanner.buildPlan(target, listOf(source), listOf(targetRow, sourceRow), fakePersonMapper)
+        assertThat(partialPlan.distributionFlagUpdates[targetRow.id]?.costContributionPaidAmount).isEqualByComparingTo("2")
+
+        sourceRow.costContributionPaidAmount = null
+        val unpaidPlan = HouseholdMergePlanner.buildPlan(target, listOf(source), listOf(targetRow, sourceRow), fakePersonMapper)
+        assertThat(unpaidPlan.distributionFlagUpdates[targetRow.id]?.costContributionPaidAmount).isNull()
     }
 }

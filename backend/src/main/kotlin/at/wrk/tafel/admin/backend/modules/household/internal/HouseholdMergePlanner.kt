@@ -27,8 +27,15 @@ internal object HouseholdMergePlanner {
         val duplicatePersonIdToMatchedTargetPersonId: Map<Long, Long>,
         val distributionRowIdsToMove: List<Long>,
         val distributionRowIdsToDrop: List<Long>,
-        val distributionFlagUpdates: Map<Long, Pair<Boolean, Boolean>>,
+        val distributionFlagUpdates: Map<Long, DistributionRowFlags>,
         val distributionCollisions: List<HouseholdMergeDistributionCollisionItem>,
+    )
+
+    /** The flags folded onto the surviving row of a distribution collision, see [buildDistributionPlan]. */
+    data class DistributionRowFlags(
+        val processed: Boolean,
+        val costContributionPaid: Boolean,
+        val costContributionPaidAmount: BigDecimal? = null,
     )
 
     fun buildPlan(
@@ -223,7 +230,7 @@ internal object HouseholdMergePlanner {
     private data class DistributionPlanResult(
         val rowIdsToMove: List<Long>,
         val rowIdsToDrop: List<Long>,
-        val flagUpdates: Map<Long, Pair<Boolean, Boolean>>,
+        val flagUpdates: Map<Long, DistributionRowFlags>,
         val collisions: List<HouseholdMergeDistributionCollisionItem>,
     )
 
@@ -235,7 +242,8 @@ internal object HouseholdMergePlanner {
      * the target's own row wins if it has one, otherwise the lowest-id (earliest-registered) source
      * row does; its `ticketNumber` is never overwritten; `processed`/`costContributionPaid` are
      * folded onto it from every row it beats (OR / AND, in the organization's favor) before the
-     * losers are deleted.
+     * losers are deleted. A partial payment (`costContributionPaidAmount`) is folded the same way:
+     * the smallest amount any unpaid row recorded, or none at all if one of them paid nothing.
      */
     private fun buildDistributionPlan(
         target: HouseholdEntity,
@@ -247,7 +255,7 @@ internal object HouseholdMergePlanner {
 
         val rowIdsToMove = mutableListOf<Long>()
         val rowIdsToDrop = mutableListOf<Long>()
-        val flagUpdates = mutableMapOf<Long, Pair<Boolean, Boolean>>()
+        val flagUpdates = mutableMapOf<Long, DistributionRowFlags>()
         val collisions = mutableListOf<HouseholdMergeDistributionCollisionItem>()
 
         rows.groupBy { it.distribution.id!! }.forEach { (_, groupRows) ->
@@ -264,7 +272,13 @@ internal object HouseholdMergePlanner {
 
             val processed = winner.processed || losers.any { it.processed }
             val costContributionPaid = winner.costContributionPaid && losers.all { it.costContributionPaid }
-            flagUpdates[winner.id!!] = processed to costContributionPaid
+            val unpaidAmounts = groupRows.filterNot { it.costContributionPaid }.map { it.costContributionPaidAmount }
+            val costContributionPaidAmount = if (costContributionPaid || unpaidAmounts.any { it == null }) {
+                null
+            } else {
+                unpaidAmounts.filterNotNull().minOrNull()
+            }
+            flagUpdates[winner.id!!] = DistributionRowFlags(processed, costContributionPaid, costContributionPaidAmount)
 
             if (winner.household.id != targetEntityId) {
                 rowIdsToMove += winner.id!!
