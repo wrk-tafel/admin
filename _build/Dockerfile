@@ -66,19 +66,30 @@ ENV TAFELADMIN_VERSION=$VERSION
 ARG TIMEZONE=Europe/Vienna
 ENV TZ=$TIMEZONE
 ENV TAFELADMIN_BUILD_DATE=$BUILD_DATE
+
+# The app runs as an unprivileged user, never as root. On the VM (rootless docker) uid 1000
+# maps to host uid 232071, which owns the bind-mounted config, logs and documents and the
+# scanner share (wrk-infrastructure: admin_uid). The application files below stay owned by
+# root, so a compromised process cannot change the code it runs. The volume directories are
+# created and handed over before VOLUME declares them: changes made to a directory after its
+# VOLUME line do not reliably end up in the image.
+RUN addgroup -S -g 1000 tafeladmin \
+    && adduser -S -D -H -u 1000 -G tafeladmin -h /app -s /sbin/nologin tafeladmin
+WORKDIR /app
+RUN mkdir config logs documents scanner \
+    && chown tafeladmin:tafeladmin config logs documents scanner
 VOLUME /app/config
 VOLUME /app/logs
 VOLUME /app/documents
 VOLUME /app/scanner
-
-WORKDIR /app
-RUN mkdir config logs documents scanner
 COPY --from=builder /builder/extracted/dependencies/ ./
 COPY --from=builder /builder/extracted/spring-boot-loader/ ./
 COPY --from=builder /builder/extracted/snapshot-dependencies/ ./
 COPY --from=builder /builder/extracted/application/ ./
 COPY --from=cds-trainer /app-cds.jsa ./app-cds.jsa
 COPY ./frontend-dist/ ./static/
+
+USER 1000:1000
 
 # -XX:MaxRAMPercentage raises the JVM's default 25% heap cap (meant for very large hosts) to a
 # percentage that actually uses the memory given to this container. -XX:+ExitOnOutOfMemoryError
