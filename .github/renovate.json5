@@ -11,8 +11,8 @@
   prHourlyLimit: 0,
   labels: ['dependencies'],
 
-  // One pull request per dependency (or group) up to its newest version. Whoever reviews it decides
-  // whether a major is taken now; a separate major branch next to it would only be a second PR.
+  // One collective pull request for all updates, majors included (groupName in packageRules). To keep an
+  // update that breaks the build from holding up the rest, exclude it with allowedVersions below.
   separateMajorMinor: false,
 
   // config:recommended ignores every path containing /test/, which would hide the Testcontainers
@@ -28,6 +28,15 @@
   // Renovate's npm refuses to fetch a tarball by its URL, which the lockfile update needs for the
   // bundled @tailwindcss/oxide-wasm32-wasi when a group like Angular is updated.
   npmrc: 'allow-remote=all',
+
+  // Security updates belong to the collective pull request too. By default each gets its own, at the
+  // lowest fixed version, with a title suffix that would only describe one of the updates in it.
+  vulnerabilityAlerts: {
+    groupName: 'all dependencies',
+    groupSlug: 'all',
+    commitMessageSuffix: '',
+    vulnerabilityFixStrategy: 'highest',
+  },
 
   customManagers: [
     {
@@ -51,15 +60,17 @@
     },
     {
       // release.yml derives the version bump from the Conventional Commits type of the PR title, and
-      // the preset would make it `fix` for runtime dependencies.
+      // the preset would make it `fix` for runtime dependencies. One scope for all of them, because the
+      // collective pull request takes its title from whichever update sorts first.
       matchPackageNames: ['*'],
       semanticCommitType: 'chore',
       semanticCommitScope: 'deps',
     },
     {
-      matchManagers: ['npm'],
-      matchDepTypes: ['devDependencies'],
-      semanticCommitScope: 'deps-dev',
+      // Everything goes into one collective pull request. After the presets' own groups, which it replaces.
+      matchPackageNames: ['*'],
+      groupName: 'all dependencies',
+      groupSlug: 'all',
     },
 
     {
@@ -89,11 +100,6 @@
     },
 
     {
-      matchManagers: ['gradle'],
-      matchPackageNames: ['io.mockk:mockk-jvm', 'com.tngtech.archunit:archunit-junit5', 'org.testcontainers:*'],
-      groupName: 'gradle testing tools',
-    },
-    {
       // 1.14.13 breaks stubbing a call chain through Optional, so every `findByIdOrNull` stub fails
       // (mockk/mockk#1667, fixed by #1668 for the next release).
       matchManagers: ['gradle'],
@@ -101,57 +107,29 @@
       allowedVersions: '!/^1\\.14\\.13$/',
     },
     {
-      // The libraries and the Gradle plugins share the `kotlin` version in libs.versions.toml, so they
-      // have to arrive in one pull request instead of the monorepo preset's plus one for the plugins.
       matchManagers: ['gradle'],
       matchPackageNames: ['/^org\\.jetbrains\\.kotlin[.:]/'],
-      groupName: 'kotlin',
       // The codeql-backend check refuses to compile anything newer than the Kotlin its CodeQL bundle
       // supports ("Kotlin version 2.5.0 is too recent. CodeQL currently supports versions below
       // 2.4.30"). Raise this once github/codeql-action ships a bundle that supports the next version.
       allowedVersions: '<2.4.30',
     },
     {
-      matchManagers: ['npm'],
-      matchPackageNames: ['chart.js', 'ng2-charts'],
-      groupName: 'charts',
-    },
-    {
-      matchManagers: ['npm'],
-      matchPackageNames: ['cypress', '@cypress/**', 'cypress-*', 'vitest', '@vitest/**', 'jsdom', 'wait-on'],
-      groupName: 'npm testing tools',
-    },
-    {
-      matchManagers: ['npm'],
-      matchPackageNames: ['eslint', 'eslint-*', '@typescript-eslint/**', 'prettier'],
-      groupName: 'eslint',
-    },
-    {
-      // After the eslint group, so that @angular-eslint moves together with Angular.
-      matchManagers: ['npm'],
-      matchPackageNames: ['@angular/**', '@angular-devkit/**', '@angular-eslint/**', 'rxjs*', 'typescript', 'tslib'],
-      groupName: 'angular',
-    },
-    {
-      // Actions only: the same manager also reports the workflows' service container images.
-      matchManagers: ['github-actions'],
-      matchDepTypes: ['action'],
-      groupName: 'github actions',
-    },
-    {
-      // Named in the Testcontainers file, docker-compose.yml and the workflows' service containers,
-      // which have to stay on one version.
+      // So that minors still reach the collective pull request while a major waits for approval.
       matchDatasources: ['docker'],
       matchPackageNames: ['postgres'],
-      groupName: 'postgres',
+      separateMajorMinor: true,
     },
     {
       // Production's major is an upgrade of its data directory, decided in the infrastructure
       // repository. Tests moving ahead of it would test against a server nothing runs, so a major
-      // waits for approval on the dependency dashboard.
+      // waits for approval on the dependency dashboard. It needs a group of its own: one update that
+      // waits for approval holds back its whole pull request.
       matchDatasources: ['docker'],
       matchPackageNames: ['postgres'],
       matchUpdateTypes: ['major'],
+      groupName: 'postgres',
+      groupSlug: 'postgres',
       dependencyDashboardApproval: true,
     },
   ],

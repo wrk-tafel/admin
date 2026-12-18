@@ -93,8 +93,8 @@ flow-control syntax):
 
 ## Dependency updates
 
-Renovate manages routine dependency bumps. If you update `gradle/libs.versions.toml` by hand,
-regenerate the verification metadata (see
+Renovate manages routine dependency bumps, in one collective pull request. If you update
+`gradle/libs.versions.toml` by hand, regenerate the verification metadata (see
 [README.md](README.md#dependency-verification)):
 
 ```bash
