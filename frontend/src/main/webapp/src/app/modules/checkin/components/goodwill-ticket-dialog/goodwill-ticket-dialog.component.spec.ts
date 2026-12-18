@@ -90,7 +90,7 @@ describe('GoodwillTicketDialogComponent', () => {
 
     expect(component.matchLabel.SAME).toBeNull();
     expect(component.matchLabel.SIMILAR_NAME).toBe('ähnlicher Name');
-    expect(component.matchLabel.OTHER_BIRTH_DATE).toBe('anderes Geburtsdatum');
+    expect(component.matchLabel.OTHER_BIRTH_DATE).toBe('gleicher Name, anderes Geburtsdatum');
   });
 
   it('does not close with more infants than persons', () => {

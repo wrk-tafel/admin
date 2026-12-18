@@ -105,7 +105,7 @@ export class GoodwillTicketDialogComponent {
   readonly matchLabel: Record<GoodwillPackageMatch, string | null> = {
     SAME: null,
     SIMILAR_NAME: 'ähnlicher Name',
-    OTHER_BIRTH_DATE: 'anderes Geburtsdatum'
+    OTHER_BIRTH_DATE: 'gleicher Name, anderes Geburtsdatum'
   };
 
   formatDate(isoDate: string): string {
