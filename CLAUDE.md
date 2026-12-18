@@ -711,7 +711,7 @@ Authentication: Basic HTTP auth at `POST /api/login` opens a login session - a r
   application: a deploy starts the new version in the free one, points nginx at it once
   `/actuator/health` reports `UP`, then stops the old one, which answers what it still has in
   progress (see Graceful Shutdown below). A version that never becomes healthy is removed and prod
-  keeps running the old one, so a failed `deploy-prod` means "not deployed", not "down". The
+  keeps running the old one, so a failed deployment means "not deployed", not "down". The
   mechanics live in the infrastructure repository (`deploy_admin.sh`); dev and test are stopped and
   started. What this asks of the application: **for about half a minute per deploy two versions run
   against one database**, and the new one has already run its Flyway migrations (they run on boot).
@@ -725,8 +725,13 @@ Authentication: Basic HTTP auth at `POST /api/login` opens a login session - a r
   the whole run at startup, and only for the workflow that was triggered, so a pull request's
   pipeline says nothing about the other two. Every checkout sets `persist-credentials: false`,
   which keeps the token out of reach of build scripts; a job that has to push would opt back in.
+- **The Server Pulls Its Deployments**: `subflow_deploy.yml` only moves the image tag named after the
+  environment (`dev`/`test`/`prod`) to the version; the server checks the tags every minute and deploys
+  a moved one (`pull_admin.sh` in the infrastructure repository). A green deploy job means
+  "published", not "running" - a failure on the server shows up in its healthchecks. No other
+  workflow may push these three tags, since that alone deploys. See ADR-0080.
 - **Deploys run in GitHub Environments**: `subflow_deploy.yml`'s job declares
-  `environment: ${{ inputs.environment }}` — one name for both the folder on the server and the
+  `environment: ${{ inputs.environment }}` — one name for both the image tag the server follows and the
   GitHub environment the deployment is recorded against. `dev`/`test`/`prod` are the only three, all
   without protection rules: **every deploy is automatic**, none waits for an approval, and there is
   no supported way to deploy a chosen build to a chosen environment by hand (re-running a run's
@@ -751,7 +756,7 @@ Authentication: Basic HTTP auth at `POST /api/login` opens a login session - a r
   every release produces a new version tag, image and userguide PDF regardless of what changed.
   Two jobs are gated on *who* opened the pull request rather than on what it touched: `deploy-dev`
   and, with it, `build-push-image` are skipped for Renovate and Dependabot, since a pull-request
-  image exists only to be deployed to dev (and a Dependabot run doesn't get the deploy secrets). And `lighthouse` doesn't run on a pull request at all (ADR-0055).
+  image exists only to be deployed to dev. And `lighthouse` doesn't run on a pull request at all (ADR-0055).
 - **Light and dark theme**: `ThemeService` puts `dark-theme` on `<html>`; `assets/theme-init.js` does the
   same before first paint (a separate file, since the CSP allows no inline script). `scss/_dark-theme.scss`
   is everything the dark theme does: Material's `--mat-sys-*` tokens, the Tailwind palette variables

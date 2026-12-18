@@ -1,6 +1,6 @@
 ---
 name: release
-description: Releases what is on `main` by merging it into the `release` branch and pushing that, which drives release.yml (build, test, sonar, lint, e2e, Docker images tagged `test`+`latest`+semver, GitHub release, deploy to test and prod). Use when the user wants to release, deploy, ship, or cut a new version of wrk-tafel/admin.
+description: Releases what is on `main` by merging it into the `release` branch and pushing that, which drives release.yml (build, test, sonar, lint, e2e, Docker images tagged `latest`+semver, GitHub release, deploy to test and prod). Use when the user wants to release, deploy, ship, or cut a new version of wrk-tafel/admin.
 ---
 
 Goal: get everything currently on `main` out to production. `release` carries "Merge branch 'main' into
@@ -62,8 +62,8 @@ git push origin release
 
 Stop if the merge conflicts (do not resolve it) or if the tree is not identical to `main`'s. The push is a
 plain one: no `--force`, no `--force-with-lease`. It immediately starts
-`release.yml`: full build+test+e2e, Docker images tagged `test`/`latest`/`<version>`, a GitHub
-release, and SSH deploys to **the test and the prod environment**. That is the point of the skill, and
+`release.yml`: full build+test+e2e, Docker images tagged `latest`/`<version>`, a GitHub
+release, and deploys to **the dev, test and prod environment**. That is the point of the skill, and
 also why steps 1 and 2 stop instead of pushing anyway.
 
 ## 4. Watch
@@ -75,8 +75,9 @@ gh run watch --exit-status <databaseId>
 
 Report the commits that shipped (step 1's list), the version that was tagged (`gh release list --limit 1`),
 the run URL and the final conclusion. If it fails, do not retry or re-push anything — surface the failing
-job/step and let the user decide, since this pipeline touches prod. A failed
-`deploy-prod` leaves prod on the previous version: the new one is only switched to once it is healthy.
+job/step and let the user decide, since this pipeline touches prod. A green
+`deploy-prod` only means the version is published: the server deploys it within a few minutes (ADR-0080), and
+prod stays on the previous version when the new one does not become healthy. Say so in the report.
 
 **Never:**
 - force-push `release`, or push anything to it but a merge of `main`

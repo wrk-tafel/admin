@@ -213,6 +213,9 @@ jobs:
 
             ${{ needs.version.outputs.changelog }}
   deploy-test:
+    permissions:
+      contents: read
+      packages: write
     uses: ./.github/workflows/subflow_deploy.yml
     needs: [version, github-release]
     with:
@@ -221,12 +224,13 @@ jobs:
     concurrency:
       group: test-environment
     secrets:
-      sshKey: ${{ secrets.SSH_PRIVATE_KEY }}
-      sshKnownHosts: ${{ secrets.SSH_KNOWN_HOSTS }}
-      sshDeployCommand: ${{ secrets.SSH_DEPLOY_COMMAND }}
+      githubToken: ${{ secrets.GITHUB_TOKEN }}
   deploy-dev:
     # The release goes to dev alongside test, on the same gates: all three non-production
     # environments run the same artefact, so a report against dev is a report against the release.
+    permissions:
+      contents: read
+      packages: write
     uses: ./.github/workflows/subflow_deploy.yml
     needs: [version, github-release]
     with:
@@ -235,12 +239,13 @@ jobs:
     concurrency:
       group: dev-environment
     secrets:
-      sshKey: ${{ secrets.SSH_PRIVATE_KEY }}
-      sshKnownHosts: ${{ secrets.SSH_KNOWN_HOSTS }}
-      sshDeployCommand: ${{ secrets.SSH_DEPLOY_COMMAND }}
+      githubToken: ${{ secrets.GITHUB_TOKEN }}
   # Not held back on any day or hour: the server starts the new version next to the running one and
   # switches over once it is healthy, so a prod deploy does not interrupt anyone (ADR-0069).
   deploy-prod:
+    permissions:
+      contents: read
+      packages: write
     uses: ./.github/workflows/subflow_deploy.yml
     needs: [version, github-release]
     with:
@@ -249,6 +254,4 @@ jobs:
     concurrency:
       group: prod-environment
     secrets:
-      sshKey: ${{ secrets.SSH_PRIVATE_KEY }}
-      sshKnownHosts: ${{ secrets.SSH_KNOWN_HOSTS }}
-      sshDeployCommand: ${{ secrets.SSH_DEPLOY_COMMAND }}
+      githubToken: ${{ secrets.GITHUB_TOKEN }}

@@ -74,13 +74,10 @@ jobs:
     uses: ./.github/workflows/subflow_docker_image.yml
     needs: [build, test, e2e-test]
     with:
-      # the mutable "dev"/"test" tags always point at the most recently built candidate for that
-      # environment, which is what cleanup.yml keys off to protect it regardless of how many newer
-      # commit-SHA-tagged PR images have since piled up (#3631)
+      # The commit SHA alone: the "dev"/"test"/"prod" tags are what the server deploys from, so only
+      # subflow_deploy.yml moves them (ADR-0080).
       imageTags: |
         ${{ github.sha }}
-        test
-        dev
       version: ${{ github.sha }}
     secrets:
       githubToken: ${{ secrets.GITHUB_TOKEN }}
@@ -110,6 +107,9 @@ jobs:
     needs: [changes, build]
     if: needs.changes.outputs.frontend == 'true'
   deploy-test:
+    permissions:
+      contents: read
+      packages: write
     uses: ./.github/workflows/subflow_deploy.yml
     # main is the "must be green" pipeline: unlike PRs, deployment requires
     # backend+frontend unit tests AND e2e to have passed, not just a
@@ -122,12 +122,13 @@ jobs:
     concurrency:
       group: test-environment
     secrets:
-      sshKey: ${{ secrets.SSH_PRIVATE_KEY }}
-      sshKnownHosts: ${{ secrets.SSH_KNOWN_HOSTS }}
-      sshDeployCommand: ${{ secrets.SSH_DEPLOY_COMMAND }}
+      githubToken: ${{ secrets.GITHUB_TOKEN }}
   deploy-dev:
     # Same build and the same gates as deploy-test above: dev follows main so the two environments
     # run what was merged, and a pull-request deploy to dev is only ever a temporary detour from it.
+    permissions:
+      contents: read
+      packages: write
     uses: ./.github/workflows/subflow_deploy.yml
     needs: [build-push-image, test, e2e-test]
     with:
@@ -137,6 +138,4 @@ jobs:
     concurrency:
       group: dev-environment
     secrets:
-      sshKey: ${{ secrets.SSH_PRIVATE_KEY }}
-      sshKnownHosts: ${{ secrets.SSH_KNOWN_HOSTS }}
-      sshDeployCommand: ${{ secrets.SSH_DEPLOY_COMMAND }}
+      githubToken: ${{ secrets.GITHUB_TOKEN }}

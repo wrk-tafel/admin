@@ -1,22 +1,26 @@
-name: Deploy to server
+name: Publish a version for an environment
+
+# Nothing here reaches the server. The image tag named after the environment is moved to the
+# version it has to run; the server looks at these tags every minute and deploys a moved one itself
+# (pull_admin.sh in the infrastructure repository), see ADR-0080. A green run therefore means
+# "published", not "running": a deployment that fails on the server is reported by its healthchecks.
+
+env:
+  IMAGE: ghcr.io/wrk-tafel/admin
 
 on:
   workflow_call:
     inputs:
       environment:
-        description: 'Target environment folder on the server, e.g. "dev", "test", "prod"'
+        description: 'Target environment, also the name of the image tag the server follows: "dev", "test" or "prod"'
         type: string
         required: true
       version:
-        description: 'Docker image tag to deploy, e.g. a commit SHA or release version'
+        description: 'Docker image tag to deploy, e.g. a short commit SHA or release version'
         type: string
         required: true
     secrets:
-      sshKey:
-        required: true
-      sshKnownHosts:
-        required: true
-      sshDeployCommand:
+      githubToken:
         required: true
 
 permissions:
@@ -25,24 +29,23 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-26.04
-    # Every deploy is recorded against a GitHub environment named after the server folder it writes
-    # to: that is what lists it under the repository's Deployments, and what per-environment secrets
-    # and protection rules would attach to. None of the three carries a protection rule - every
-    # deploy here runs automatically off the branch that triggered it, see ADR-0043.
+    # Every deploy is recorded against a GitHub environment of the same name: that is what lists it
+    # under the repository's Deployments, and what per-environment secrets and protection rules
+    # would attach to. None of the three carries a protection rule - every deploy here runs
+    # automatically off the branch that triggered it, see ADR-0043.
     environment: ${{ inputs.environment }}
-    # No step uses the token: the deploy goes over SSH, and GitHub records the deployment itself.
-    permissions: {}
+    permissions:
+      packages: write
     steps:
-      - name: Create SSH key
-        run: |
-          mkdir -p ~/.ssh/
-          echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
-          sudo chmod 600 ~/.ssh/id_ed25519
-          echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
-        shell: bash
+      - name: Log in to the Container registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.githubToken }}
+      # Copies the manifest inside the registry, no image is pulled or built.
+      - name: Point the environment's tag at the version
+        run: docker buildx imagetools create --tag "$IMAGE:$ENVIRONMENT" "$IMAGE:$VERSION"
         env:
-          SSH_PRIVATE_KEY: ${{ secrets.sshKey }}
-          SSH_KNOWN_HOSTS: ${{ secrets.sshKnownHosts }}
-          SSH_KEY_PATH: ${{ github.workspace }}/../private.key
-      - name: Deploy to server
-        run: ${{ secrets.sshDeployCommand }} ${{ inputs.environment }} ${{ inputs.version }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          VERSION: ${{ inputs.version }}
