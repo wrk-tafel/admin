@@ -382,6 +382,11 @@ nothing waits for an approval, and there is no way to deploy a chosen build to a
 by hand. Dev is written by all three pipelines and is last-writer-wins: a pull request puts its own
 build there to be looked at, and the next merge to `main` puts the merged state back.
 
+A deploy job does not connect to the server: it moves the image tag named after the environment
+(`dev`, `test`, `prod`), and the server deploys a moved tag within a minute. A green job therefore
+means the version is published; whether it runs is for the server's own monitoring
+([ADR-0080](docs/architecture/adr/0080-the-server-pulls-its-deployments.md)).
+
 See [ADR-0043](docs/architecture/adr/0043-every-environment-deploys-automatically.md) for why
 promotion works this way and which of these deploys is actually gated on a green pipeline.
 

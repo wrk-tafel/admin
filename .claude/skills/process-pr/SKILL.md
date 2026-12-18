@@ -171,9 +171,9 @@ Map the failure to a root-cause fix:
   cause.
 - **`e2e-test`**: use the `fix-e2e` skill's diagnosis approach — root-cause fix in the app source,
   never the spec, unless the spec is genuinely wrong.
-- **`deploy-dev`**: usually infrastructure (SSH secrets, environment state), not something a code
-  change can fix. If the log points at infra rather than the app, stop and report it to the user
-  instead of guessing at a code change.
+- **`deploy-dev`**: only moves the `dev` image tag (ADR-0080), so a failure is the registry or the token,
+  not something a code change can fix: stop and report it to the user. A green job does not prove that
+  dev runs the version.
 
 ## 8. Push the fix and re-wait
 
