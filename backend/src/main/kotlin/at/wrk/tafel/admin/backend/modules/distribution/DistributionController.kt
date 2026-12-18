@@ -5,6 +5,7 @@ import at.wrk.tafel.admin.backend.common.api.TafelActiveDistributionRequired
 import at.wrk.tafel.admin.backend.common.http.ContentDispositionUtil
 import at.wrk.tafel.admin.backend.database.common.sseoutbox.SseOutboxService
 import at.wrk.tafel.admin.backend.modules.distribution.internal.DistributionService
+import at.wrk.tafel.admin.backend.modules.distribution.internal.GoodwillPrivacyNoticeService
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.*
 import jakarta.validation.Valid
 import org.springframework.core.io.InputStreamResource
@@ -19,6 +20,7 @@ import java.io.ByteArrayInputStream
 @RequestMapping("/api/distributions")
 class DistributionController(
     private val service: DistributionService,
+    private val goodwillPrivacyNoticeService: GoodwillPrivacyNoticeService,
     private val sseOutboxService: SseOutboxService,
 ) {
 
@@ -156,6 +158,22 @@ class DistributionController(
             birthDate = searchRequest.birthDate!!,
         ),
     )
+
+    /**
+     * The Art. 13 GDPR notice to hand to goodwill recipients (G30) - generic, so it needs no running
+     * distribution and can be printed ahead.
+     */
+    @GetMapping("/goodwill-tickets/privacy-notice", produces = [MediaType.APPLICATION_PDF_VALUE])
+    @PreAuthorize("hasAuthority('CHECKIN')")
+    fun generateGoodwillPrivacyNotice(): ResponseEntity<InputStreamResource> {
+        val bytes = goodwillPrivacyNoticeService.generatePrivacyNoticePdf()
+
+        return ResponseEntity
+            .ok()
+            .headers(ContentDispositionUtil.inline("datenschutzerklaerung-kulanzpaket.pdf"))
+            .contentType(MediaType.APPLICATION_PDF)
+            .body(InputStreamResource(ByteArrayInputStream(bytes)))
+    }
 
     @DeleteMapping("/goodwill-tickets/{ticketNumber}")
     @PreAuthorize("hasAuthority('CHECKIN')")

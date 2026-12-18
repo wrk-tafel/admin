@@ -110,7 +110,9 @@ Enter) instead of paid / not paid / partially paid, and ignores the N/T shortcut
 `GoodwillPackagesComponent` (`/anmeldung/kulanzpakete`, menu entry under Kunden → Auswertungen,
 `CHECKIN` permission, no active distribution needed) is the paged list of all handed-out packages,
 newest first, searched by name through `POST /distributions/goodwill-tickets/search`. A package whose
-recipient was cleared by the one-year retention shows "gelöscht" instead of the name.
+recipient was cleared by the one-year retention shows "gelöscht" instead of the name. Its
+"Datenschutzerklärung (Kulanzpaket)" button downloads the Art. 13 notice (`GET
+/distributions/goodwill-tickets/privacy-notice`) to print ahead; the dialog reminds staff to hand it out.
 
 ### Ticket monitor: TicketScreenComponent / TicketScreenControlComponent / TicketScreenFullscreenComponent
 

@@ -5,6 +5,7 @@ import at.wrk.tafel.admin.backend.database.common.sseoutbox.SseOutboxService
 import at.wrk.tafel.admin.backend.database.model.distribution.DistributionEntity
 import at.wrk.tafel.admin.backend.modules.distribution.DistributionController.Companion.DISTRIBUTION_UPDATE_NOTIFICATION_NAME
 import at.wrk.tafel.admin.backend.modules.distribution.internal.DistributionService
+import at.wrk.tafel.admin.backend.modules.distribution.internal.GoodwillPrivacyNoticeService
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.*
 import at.wrk.tafel.admin.backend.security.testUserEntity
 import io.mockk.every
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -27,6 +29,9 @@ internal class DistributionControllerTest {
 
     @RelaxedMockK
     private lateinit var service: DistributionService
+
+    @RelaxedMockK
+    private lateinit var goodwillPrivacyNoticeService: GoodwillPrivacyNoticeService
 
     @RelaxedMockK
     private lateinit var sseOutboxService: SseOutboxService
@@ -53,6 +58,19 @@ internal class DistributionControllerTest {
                 payload = distributionItemResponse,
             )
         }
+    }
+
+    @Test
+    fun `generate goodwill privacy notice`() {
+        val pdfBytes = "pdf-bytes".toByteArray()
+        every { goodwillPrivacyNoticeService.generatePrivacyNoticePdf() } returns pdfBytes
+
+        val response = controller.generateGoodwillPrivacyNotice()
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.headers.contentType).isEqualTo(MediaType.APPLICATION_PDF)
+        assertThat(response.headers.contentDisposition.filename).isEqualTo("datenschutzerklaerung-kulanzpaket.pdf")
+        assertThat(response.body!!.inputStream.readAllBytes()).isEqualTo(pdfBytes)
     }
 
     @Test

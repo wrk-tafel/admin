@@ -1,5 +1,19 @@
 <mat-card>
-  <mat-card-header class="text-xl font-bold">Kulanzpakete</mat-card-header>
+  <mat-card-header class="mb-2">
+    <mat-card-title>
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="text-xl font-bold">Kulanzpakete</span>
+        <div class="flex items-center gap-1">
+          <button type="button" matButton="outlined" testid="downloadGoodwillPrivacyNoticeButton"
+                  [disabled]="downloadingPrivacyNotice()" (click)="downloadPrivacyNotice()">
+            {{ downloadingPrivacyNotice() ? 'Wird erstellt...' : 'Datenschutzerklärung (Kulanzpaket)' }}
+          </button>
+          <tafel-info-tooltip testId="goodwill-privacy-notice-info-tooltip"
+                              text="Datenschutzerklärung ohne Personenbezug zum Ausdrucken - jede Person, die ein Kulanzpaket bekommt, erhält ein Blatt. Eine Unterschrift ist nicht nötig."></tafel-info-tooltip>
+        </div>
+      </div>
+    </mat-card-title>
+  </mat-card-header>
   <mat-card-content>
     <p class="mb-4">Alle ausgegebenen Kulanzpakete, die neueste Ausgabe zuerst. Name und Geburtsdatum werden nach einem Jahr
       automatisch gelöscht, das Paket selbst bleibt für die Statistik in der Liste.</p>

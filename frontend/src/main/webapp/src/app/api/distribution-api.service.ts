@@ -50,6 +50,11 @@ export class DistributionApiService {
     return this.http.post<PagedResponse<GoodwillPackageListItem>>('/distributions/goodwill-tickets/search', request);
   }
 
+  /** The Art. 13 GDPR notice to hand to goodwill recipients - the same sheet for everyone. */
+  generateGoodwillPrivacyNotice(): Observable<HttpResponse<Blob>> {
+    return this.http.get('/distributions/goodwill-tickets/privacy-notice', {responseType: 'blob', observe: 'response'});
+  }
+
   deleteGoodwillTicket(ticketNumber: number): Observable<void> {
     return this.http.delete<void>(`/distributions/goodwill-tickets/${ticketNumber}`);
   }

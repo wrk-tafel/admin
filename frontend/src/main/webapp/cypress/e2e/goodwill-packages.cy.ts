@@ -1,3 +1,4 @@
+import * as path from 'path';
 import {PHONE_VIEWPORT} from '../support/viewports';
 import {MAIN_CONTENT} from '../support/accessibility';
 
@@ -42,6 +43,14 @@ describe('Goodwill packages (Kulanzpakete)', () => {
 
     cy.url().should('include', '/anmeldung/kulanzpakete');
     cy.title().should('contain', 'Kulanzpakete');
+  });
+
+  it('downloads the privacy notice to hand out, without a running distribution', () => {
+    cy.visit('/anmeldung/kulanzpakete');
+    cy.byTestId('downloadGoodwillPrivacyNoticeButton').click();
+
+    cy.readFile(path.join(Cypress.config('downloadsFolder'), 'datenschutzerklaerung-kulanzpaket.pdf'), 'binary', {timeout: 15000})
+      .should((buffer: string) => expect(buffer.length).to.be.gt(1000));
   });
 
   describe('on a phone', () => {
