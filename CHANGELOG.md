@@ -5,6 +5,8 @@ Jeder Eintrag ist eine einzelne, nicht umgebrochene Zeile, die mit `- ` beginnt 
 ## [Unreleased]
 - Anmeldung: Neue Schaltfläche "Kulanzpaket" gibt Personen ohne Kundennummer (z. B. wenn die Unterlagen für die Aufnahme fehlen) ein Ticket mit Personenanzahl; Name und Geburtsdatum werden erfasst, der Dialog zeigt frühere Kulanzpakete derselben Person und passende registrierte Kunden (auch bei Tippfehlern im Namen oder Geburtsdatum), und nach einem Jahr wird der Name automatisch gelöscht; es wird am Ticket-Monitor aufgerufen, steht auf der Kundenliste als "Kulanz" an seiner Ticket-Nummer und wird im Tagesreport und im Statistik-Export als Kulanzpakete gezählt.
 - Auswertungen: Neue Seite "Kulanzpakete" listet alle ausgegebenen Kulanzpakete mit Datum, Ticket-Nummer, Name, Geburtsdatum und Personenanzahl und lässt sich nach Namen durchsuchen.
+
+## [1.36.0] - 2026-12-16
 - Anmeldung → Ticket-Monitor - Steuerung: Mit "Weiter (teilweise bezahlt)" (Tastenkürzel T) lässt sich erfassen, dass ein Haushalt nur einen Teil des Unkostenbeitrags gezahlt hat (z. B. 3 € statt 4 €); nach Abschluss der Ausgabe wird nur der fehlende Rest als offener Unkostenbeitrag vorgemerkt.
 
 ## [1.35.17] - 2026-12-12
