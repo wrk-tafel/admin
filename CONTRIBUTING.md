@@ -75,17 +75,18 @@ flow-control syntax):
     `chore`, `revert`
   - description doesn't start with an uppercase letter and doesn't end with a period
   - full header is at most 100 characters
-  This isn't just style — `release.yml`'s `version` job (`paulhatch/semantic-version`) derives the
+  This isn't just style — `subflow_release.yml`'s `version` job (`paulhatch/semantic-version`) derives the
   next release's version (patch/minor/major) straight from these commit types since the last tag
   (`feat`→minor, `!`/`BREAKING CHANGE`→major, anything else→patch), so a malformed subject means
-  a release mis-bumps or silently falls back to a patch bump.
+  a release mis-bumps or silently falls back to a patch bump. Every merge to `main` is released to
+  production, so merge only what may go live.
   - Enforced locally by a `commit-msg` hook; enable it once per clone with
     `git config core.hooksPath .githooks`. Also checked in CI on every PR: the `commitlint` job
     lints individual commits (via `@commitlint/config-conventional`, same rules), and
     `pr-title-lint` lints the PR title itself (via `amannn/action-semantic-pull-request`, same
     rules through its `subjectPattern`) — needed because a squash merge (this repo's
     title-as-commit-message default) uses the title, not the underlying commits, as what actually
-    lands on `release`. Any of the three catches a bypassed local hook (`--no-verify`).
+    lands on `main`. Any of the three catches a bypassed local hook (`--no-verify`).
 - Keep PRs focused on one change; incidental fixes found along the way are welcome as separate
   small commits but call them out in the PR description.
 - Database schema changes go in a new Flyway migration under

@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 # Enforces Conventional Commits (https://www.conventionalcommits.org) on the commit subject.
-# release.yml derives the next release version (patch/minor/major) from these commit types
+# subflow_release.yml derives the next release version (patch/minor/major) from these commit types
 # since the last tag (see paulhatch/semantic-version), so a malformed subject here means
 # a future release either mis-bumps or silently falls back to a patch bump.
 #

@@ -91,8 +91,9 @@ instead, so a number's position in a group says nothing about its age.
 | [0011](0011-configuration-hot-reload-instead-of-restarts.md) | Configuration reloaded on a running instance | accepted |
 | [0018](0018-optional-features-behind-a-kill-switch.md) | Optional per-deployment features gated by one availability rule | accepted |
 | [0012](0012-conventional-commits-drive-releases.md) | Conventional Commits drive the release version | accepted |
-| [0043](0043-every-environment-deploys-automatically.md) | Every environment deploys automatically, dev from all three pipelines | accepted (the way to the server changed by [0080](0080-the-server-pulls-its-deployments.md)) |
+| [0043](0043-every-environment-deploys-automatically.md) | Every environment deploys automatically, dev from all three pipelines | accepted (the way to the server changed by [0080](0080-the-server-pulls-its-deployments.md), promotion by branch superseded by [0081](0081-every-push-to-main-is-released.md)) |
 | [0080](0080-the-server-pulls-its-deployments.md) | The server pulls its deployments | accepted |
+| [0081](0081-every-push-to-main-is-released.md) | Every push to `main` is released | accepted |
 | [0042](0042-deployments-through-github-environments.md) | Deploys run in GitHub environments, with an on-demand deploy beside the automatic one | superseded by [0043](0043-every-environment-deploys-automatically.md) |
 | [0026](0026-branch-based-promotion-through-environments.md) | Branch-based promotion through dev, test and prod | superseded by [0042](0042-deployments-through-github-environments.md) |
 | [0069](0069-prod-is-deployed-without-downtime-and-without-a-deploy-window.md) | Prod is deployed without downtime, and without a deploy window | accepted |

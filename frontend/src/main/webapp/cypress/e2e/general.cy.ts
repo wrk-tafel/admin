@@ -265,7 +265,7 @@ describe('Accessibility', () => {
   });
 
   // Links to the always-latest release asset rather than a version pinned to this checkout, so the
-  // link keeps working after every release without a code change - see release.yml's
+  // link keeps working after every release without a code change - see subflow_release.yml's
   // github-release job. Asserted on the link itself (not by following it) since it points at an
   // external GitHub URL a spec shouldn't actually navigate to (and following it would only trigger
   // a download - see the template comment on why there is no target="_blank").

@@ -1,6 +1,6 @@
 # ADR-0043: Every environment deploys automatically, dev from all three pipelines
 
-**Status:** accepted · **Recorded:** 2026-08-10
+**Status:** accepted (promotion by branch superseded by [ADR-0081](0081-every-push-to-main-is-released.md)) · **Recorded:** 2026-08-10
 
 Supersedes [ADR-0042](0042-deployments-through-github-environments.md).
 

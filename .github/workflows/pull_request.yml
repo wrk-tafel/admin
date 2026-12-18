@@ -33,7 +33,7 @@ jobs:
   pr-title-lint:
     # Squash-merged PRs (squash_merge_commit_title: PR_TITLE in repo settings) use the PR title as
     # the final commit on the target branch, so the title needs the same Conventional Commits check
-    # as individual commits above — otherwise release.yml's version bump can't see the intent.
+    # as individual commits above — otherwise subflow_release.yml's version bump can't see the intent.
     runs-on: ubuntu-26.04
     permissions:
       pull-requests: read
@@ -72,7 +72,7 @@ jobs:
     with:
       frontend: ${{ needs.changes.outputs.frontend == 'true' }}
       # Only a pull request skips the backend suite, and only when the diff cannot reach it - see
-      # the note on that job. main_push.yml deliberately passes nothing and always runs it.
+      # the note on that job. release.yml deliberately passes nothing and always runs it.
       backend: ${{ needs.changes.outputs.backend == 'true' }}
     secrets:
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
