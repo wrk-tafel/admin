@@ -25,6 +25,7 @@ Two things to be clear about before reading on:
 | `household_notes` | customers | free text written by staff, no restriction on content | same as `households` (cascades on delete) |
 | `household_documents` + the files under `tafeladmin.storage.documentsPath` | customers | uploaded ID scans and proofs of income, as plain files (`DocumentStorageService`) | same as `households` (cascades on delete, files removed from disk too) |
 | `distributions_households` | customers | which household collected food on which date, ticket number, whether the cost contribution was paid | same as `households` (cascades on delete) |
+| `distributions_households` (goodwill packages, `goodwill = true`) | persons who received a goodwill package ("Kulanzpaket") without being customers | first and last name, birth date, ticket number, person count, the date of the distribution — never printed on the Kundenliste or shown on the ticket monitor; looked up at check-in by name and birth date (typo-tolerant, like the household duplicate check), together with the registered persons it may be (`POST /api/distributions/goodwill-tickets/recipient-history`, `CHECKIN`) and listed, searchable by name, on the "Kulanzpakete" page under "Auswertungen" (`POST /api/distributions/goodwill-tickets/search`, `CHECKIN`); both reads are recorded in `audit_log` without the name | name and birth date cleared once the distribution was started longer than `tafeladmin.goodwillDeletion.retentionTime` ago, 1 year by default (`GoodwillRecipientRetentionService`); the package and its person counts stay for the statistics. Not covered by the "Datenauskunft" search, and these persons have signed no privacy notice — see [G30](#g30-goodwill-package-recipients-are-recorded-by-name-without-a-notice-or-an-export-path) |
 | `household_duplicate_dismissals` | customers | pairs of household numbers a reviewer judged not to be duplicates, plus the reviewer's account (`created_by`, a user-id FK cleared when that account is deleted) | same as `households` (cascades on delete, via a foreign key on the business `household_id` rather than the surrogate `id` the other rows here use) |
 | `audit_log` | customers and staff | before/after values of every audited change, including names, addresses and income, plus who made it | `tafeladmin.audit.retentionDays`, 30 by default (`AuditRetentionService`) |
 | `users`, `user_authorities` | staff | username, personnel number, first and last name, Argon2 password hash, permissions, `last_login` | until deleted by hand, or not logged into for longer than `tafeladmin.userDeletion.retentionTime` (`UserRetentionService`, 1 year by default) - never for an `ADMINISTRATOR` account, see G13 |
@@ -1029,6 +1030,30 @@ changed and changed back to its original value, since the operator/DPO answer th
 ([#3496](https://github.com/wrk-tafel/admin/issues/3496)) has not landed. A document uploaded before
 this change has no stamped value and can never match the filter - it predates the ability to tell.
 
+
+### G30 Goodwill package recipients are recorded by name, without a notice or an export path
+
+**Art. 5(1)(c), 5(1)(e), 13, 15, 17.** A goodwill package ("Kulanzpaket") records the recipient's first
+and last name and the birth date, so check-in can tell whether a person who says "I was
+here before" really was. These persons are not customers: they have signed no privacy notice, and the
+"Datenauskunft" search (G15) does not find them.
+
+What the code does: only name and birth date, nothing else; never printed on the Kundenliste or shown
+on the ticket monitor; the lookup needs name and birth date and matches only the same birth date with a similar name or the same name with another birth date, and travels
+in a POST body, not a URL (G25); `distributions_households` is outside `AuditScope`, so the name does
+not land in `audit_log`; every lookup is still recorded there as a `READ` of
+`GoodwillRecipientHistory` keyed by the number of matches and the customer numbers found (not the
+name); an earlier package or a registered customer found by the name alone comes without a birth
+date, since the caller didn't know it; so a run of lookups shows
+in the "Zugriffsprotokoll" and counts towards breach detection (G11); the lookup returns the stored
+first name and birth date on purpose, since telling a differently spelled name from a different
+person is what it is for; `GoodwillRecipientRetentionService` clears name and birth date one year
+(`tafeladmin.goodwillDeletion.retentionTime`) after the distribution was started.
+
+What remains open: how the recipient is told about the recording (an Art. 13 notice at the desk, a
+short sheet to hand out) and the legal basis it rests on are the operator's to decide. An access or
+erasure request for such a person is answered by hand for now (find the rows by name, clear them);
+adding goodwill recipients to the "Datenauskunft" search would close that half.
 
 ## 5. Checked and found fine
 

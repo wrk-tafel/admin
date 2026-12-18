@@ -1,3 +1,4 @@
+import {PagedResponse} from '../common/api/paged-response';
 import {HttpClient, HttpContext, HttpParams, HttpResponse} from '@angular/common/http';
 import {inject, Service} from '@angular/core';
 import {Observable} from 'rxjs';
@@ -29,6 +30,28 @@ export class DistributionApiService {
       ticketNumber: ticketNumber,
     };
     return this.http.post<void>('/distributions/households', body, {context});
+  }
+
+  /** A goodwill package ("Kulanzpaket"): a ticket for persons who are not a registered customer. */
+  assignGoodwillTicket(request: GoodwillTicketRequest, context?: HttpContext): Observable<void> {
+    return this.http.post<void>('/distributions/goodwill-tickets', request, {context});
+  }
+
+  /**
+   * Earlier goodwill packages of one person, newest first - a POST so the name stays out of the URL
+   * (and so the access log).
+   */
+  getGoodwillRecipientHistory(request: GoodwillRecipientSearchRequest): Observable<GoodwillRecipientHistoryResponse> {
+    return this.http.post<GoodwillRecipientHistoryResponse>('/distributions/goodwill-tickets/recipient-history', request);
+  }
+
+  /** The "Kulanzpakete" list - a search, so the name travels in the body rather than the URL. */
+  searchGoodwillPackages(request: GoodwillPackageSearchRequest): Observable<PagedResponse<GoodwillPackageListItem>> {
+    return this.http.post<PagedResponse<GoodwillPackageListItem>>('/distributions/goodwill-tickets/search', request);
+  }
+
+  deleteGoodwillTicket(ticketNumber: number): Observable<void> {
+    return this.http.delete<void>(`/distributions/goodwill-tickets/${ticketNumber}`);
   }
 
   saveStatistic(employeeCount: number, selectedShelterIds: number[]): Observable<void> {
@@ -87,6 +110,61 @@ interface AssignHouseholdRequest {
   ticketNumber: number;
 }
 
+export interface GoodwillTicketRequest {
+  ticketNumber: number;
+  personCount: number;
+  infantCount: number;
+  firstname: string;
+  lastname: string;
+  /** `yyyy-MM-dd` */
+  birthDate: string;
+}
+
+export interface GoodwillRecipientSearchRequest {
+  firstname: string;
+  lastname: string;
+  /** `yyyy-MM-dd` */
+  birthDate: string;
+}
+
+export interface GoodwillRecipientHistoryResponse {
+  /** Earlier goodwill packages, newest first. */
+  items: GoodwillPackageItem[];
+  /** Registered persons who may be the same person - they should get a normal check-in instead. */
+  customers: GoodwillCustomerMatchItem[];
+}
+
+export interface GoodwillCustomerMatchItem {
+  /** The customer number to check in with. */
+  customerId: number;
+  firstname: string | null;
+  lastname: string | null;
+  birthDate: string | null;
+  /** The household's main person, rather than a further member of it. */
+  mainPerson: boolean;
+  /** `yyyy-MM-dd` */
+  validUntil: string;
+  locked: boolean;
+  match: GoodwillPackageMatch;
+}
+
+export interface GoodwillPackageItem {
+  /** `yyyy-MM-dd`, the day the distribution was started. */
+  distributionDate: string;
+  ticketNumber: number;
+  firstname: string | null;
+  lastname: string | null;
+  birthDate: string | null;
+  personCount: number;
+  match: GoodwillPackageMatch;
+}
+
+/**
+ * How an earlier package matched: same name and birth date, a similar name (typo, other spelling,
+ * first and last name swapped) with the same birth date, or the same name with another birth date.
+ */
+export type GoodwillPackageMatch = 'SAME' | 'SIMILAR_NAME' | 'OTHER_BIRTH_DATE';
+
 export interface SaveDistributionStatisticRequest {
   employeeCount: number;
   selectedShelterIds: number[];
@@ -99,4 +177,22 @@ export interface SaveDistributionNotesRequest {
 export interface DistributionCloseValidationResult {
   errors: string[];
   warnings: string[];
+}
+
+export interface GoodwillPackageSearchRequest {
+  searchInput: string | null;
+  page: number;
+  pageSize: number;
+}
+
+export interface GoodwillPackageListItem {
+  /** `yyyy-MM-dd`, the day the distribution was started. */
+  distributionDate: string;
+  ticketNumber: number;
+  /** `null` once the name was deleted after the retention period - likewise `lastname` and `birthDate`. */
+  firstname: string | null;
+  lastname: string | null;
+  birthDate: string | null;
+  personCount: number;
+  infantCount: number;
 }

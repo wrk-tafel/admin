@@ -53,11 +53,13 @@ class MissingCostContributionService(
             // A skipped ticket's household wasn't served, so it owes nothing for this distribution.
             .filter { it.costContributionPaid == false && !it.skipped }
             .forEach { row ->
+                // A goodwill package belongs to no household, so there is nobody to charge.
+                val household = row.household ?: return@forEach
                 val missingAmount = costContributionValue.amount
                     .subtract(row.costContributionPaidAmount ?: BigDecimal.ZERO)
                     .coerceAtLeast(BigDecimal.ZERO)
                 if (missingAmount > BigDecimal.ZERO) {
-                    addPendingCostContribution(row.household, missingAmount)
+                    addPendingCostContribution(household, missingAmount)
                 }
             }
     }

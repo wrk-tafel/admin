@@ -394,6 +394,113 @@ describe('CheckIn', () => {
     assertDashboardCustomerCount(0);
   });
 
+  it('goodwill package handed out without a customer number, counted on the dashboard and undone again', () => {
+    cy.byTestId('goodwillTicketButton').click();
+    cy.byTestId('goodwill-ticket-dialog').should('be.visible');
+    cy.checkDialogAccessibility();
+
+    cy.byTestId('goodwillTicketNumberInput').type('20');
+    cy.byTestId('goodwillPersonCountInput').clear().type('3');
+    // without a name there is nothing to recognise the person by next time
+    cy.byTestId('okButton').should('be.disabled');
+    cy.byTestId('goodwillFirstnameInput').type('Erika');
+    cy.byTestId('goodwillLastnameInput').type(`Kulanz${Date.now()}`);
+    cy.byTestId('goodwillBirthDateInput').type('03.02.1980');
+    cy.byTestId('goodwillHistoryNone').should('be.visible');
+    cy.byTestId('goodwillInfantCountInput').clear().type('4');
+    cy.byTestId('goodwillTooManyInfantsHint').should('be.visible');
+    cy.byTestId('okButton').should('be.disabled');
+    cy.byTestId('goodwillInfantCountInput').clear().type('1');
+    cy.byTestId('okButton').click();
+
+    cy.get('.toast-message').should('be.visible').should('contain.text', 'Kulanzpaket → Ticket 20 ausgegeben.');
+    cy.byTestId('lastAcceptedCheckin').should('be.visible').should('contain.text', 'Kulanzpaket → Ticket 20');
+
+    // the ticket number is taken now - a customer can't get it as well
+    searchCustomer(100);
+    assignTicket(20);
+    cy.get('.toast-message').should('be.visible').should('contain.text', 'Ticketnummer 20 bereits vergeben!');
+    cy.byTestId('cancelButton').click();
+
+    // nor can another goodwill package: the dialog stays open and says so at the field
+    cy.byTestId('goodwillTicketButton').click();
+    cy.byTestId('goodwillFirstnameInput').type('Otto');
+    cy.byTestId('goodwillLastnameInput').type(`Kulanz${Date.now()}`);
+    cy.byTestId('goodwillBirthDateInput').type('05.06.1975');
+    cy.byTestId('goodwillTicketNumberInput').type('20');
+    cy.byTestId('okButton').click();
+    cy.byTestId('goodwillTicketNumberError').should('be.visible').should('contain.text', 'Ticketnummer 20 bereits vergeben!');
+    cy.byTestId('goodwillTicketNumberInput').should('have.attr', 'aria-invalid', 'true');
+    cy.byTestId('goodwillFirstnameInput').should('have.value', 'Otto');
+    cy.byTestId('okButton').should('be.disabled');
+    cy.checkDialogAccessibility();
+    cy.byTestId('goodwillTicketNumberInput').clear().type('23');
+    cy.byTestId('goodwillTicketNumberError').should('not.exist');
+    cy.byTestId('okButton').should('be.enabled');
+    cy.byTestId('cancelButton').click();
+
+    cy.byTestId('undoLastCheckinButton').click();
+    cy.get('.toast-message').should('be.visible').should('contain.text', 'Kulanzpaket mit Ticket 20 wurde rückgängig gemacht.');
+    assertDashboardCustomerCount(0);
+  });
+
+  it('goodwill package counts as a ticket with its persons on the dashboard', () => {
+    cy.byTestId('goodwillTicketButton').click();
+    cy.byTestId('goodwillFirstnameInput').type('Max');
+    cy.byTestId('goodwillLastnameInput').type(`Kulanz${Date.now()}`);
+    cy.byTestId('goodwillBirthDateInput').type('03.02.1980');
+    cy.byTestId('goodwillTicketNumberInput').type('21');
+    cy.byTestId('goodwillPersonCountInput').clear().type('3');
+    cy.byTestId('okButton').click();
+    cy.get('.toast-message').should('be.visible').should('contain.text', 'Kulanzpaket → Ticket 21 ausgegeben.');
+
+    assertDashboardCustomerCount(1);
+    assertDashboardPersonCount(3);
+  });
+
+  it('goodwill package dialog points out a registered customer who may be the same person', () => {
+    cy.createDummyCustomer().then((response) => {
+      const customer = response.body.data;
+      cy.visit('/anmeldung/annahme');
+      cy.byTestId('goodwillTicketButton').click();
+      // a typo in the first name
+      cy.byTestId('goodwillFirstnameInput').type(customer.firstname!.slice(0, -1));
+      cy.byTestId('goodwillLastnameInput').type(customer.lastname!);
+      cy.byTestId('goodwillBirthDateInput').type(dayjs().subtract(25, 'year').format('DD.MM.YYYY'));
+
+      cy.byTestId('goodwillCustomerMatches').should('be.visible').should('contain.text', 'Möglicherweise bereits Kunde');
+      cy.byTestId('goodwillCustomerMatch').should('have.length', 1)
+        .should('contain.text', `Kunde Nr. ${customer.id}`)
+        .should('contain.text', 'gültig bis')
+        .should('contain.text', 'ähnlicher Name');
+      cy.checkDialogAccessibility();
+      cy.byTestId('cancelButton').click();
+    });
+  });
+
+  it('goodwill package dialog shows the earlier packages of the same person, also under a misspelled name', () => {
+    const lastname = `Kulanz${Date.now()}`;
+    cy.byTestId('goodwillTicketButton').click();
+    cy.byTestId('goodwillFirstnameInput').type('Mohamed');
+    cy.byTestId('goodwillLastnameInput').type(lastname);
+    cy.byTestId('goodwillBirthDateInput').type('03.02.1980');
+    cy.byTestId('goodwillHistoryNone').should('be.visible');
+    cy.byTestId('goodwillTicketNumberInput').type('22');
+    cy.byTestId('okButton').click();
+    cy.get('.toast-message').should('be.visible').should('contain.text', 'Kulanzpaket → Ticket 22 ausgegeben.');
+
+    // the same person again, the first name spelled differently
+    cy.byTestId('goodwillTicketButton').click();
+    cy.byTestId('goodwillFirstnameInput').type('Mohammed');
+    cy.byTestId('goodwillLastnameInput').type(lastname.toUpperCase());
+    cy.byTestId('goodwillBirthDateInput').type('03.02.1980');
+    cy.byTestId('goodwillHistory').should('be.visible').should('contain.text', 'Bereits 1 Kulanzpaket erhalten');
+    cy.byTestId('goodwillHistoryItem').should('have.length', 1).should('contain.text', 'Ticket 22');
+    cy.byTestId('goodwillHistoryMatch').should('contain.text', 'ähnlicher Name');
+    cy.checkDialogAccessibility();
+    cy.byTestId('cancelButton').click();
+  });
+
   // The customer panel - the whole point of this screen - only exists after a search, so the
   // Lighthouse `pages` sweep grades the empty form and nothing else.
   // See cypress/support/accessibility.ts.

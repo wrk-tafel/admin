@@ -67,6 +67,52 @@ describe('DistributionApiService', () => {
     expect(req.request.body).toEqual({householdId: requestBody.customerId, ticketNumber: requestBody.ticketNumber});
   });
 
+  it('assign goodwill ticket', () => {
+    apiService.assignGoodwillTicket({
+      ticketNumber: 7, personCount: 3, infantCount: 1, firstname: 'Max', lastname: 'Muster', birthDate: '1990-05-01'
+    }).subscribe();
+
+    const req = httpMock.expectOne({method: 'POST', url: '/distributions/goodwill-tickets'});
+    req.flush(null);
+    httpMock.verify();
+
+    expect(req.request.body).toEqual({
+      ticketNumber: 7, personCount: 3, infantCount: 1, firstname: 'Max', lastname: 'Muster', birthDate: '1990-05-01'
+    });
+  });
+
+  it('get goodwill recipient history sends the name in the body', () => {
+    const response = {items: []};
+    let result: unknown;
+    apiService.getGoodwillRecipientHistory({firstname: 'Max', lastname: 'Muster', birthDate: '1990-05-01'})
+      .subscribe(r => result = r);
+
+    const req = httpMock.expectOne({method: 'POST', url: '/distributions/goodwill-tickets/recipient-history'});
+    req.flush(response);
+    httpMock.verify();
+
+    expect(req.request.body).toEqual({firstname: 'Max', lastname: 'Muster', birthDate: '1990-05-01'});
+    expect(result).toEqual(response);
+  });
+
+  it('search goodwill packages sends the term in the body', () => {
+    apiService.searchGoodwillPackages({searchInput: 'Muster', page: 2, pageSize: 25}).subscribe();
+
+    const req = httpMock.expectOne({method: 'POST', url: '/distributions/goodwill-tickets/search'});
+    req.flush({items: [], totalCount: 0, currentPage: 2, totalPages: 0, pageSize: 25});
+    httpMock.verify();
+
+    expect(req.request.body).toEqual({searchInput: 'Muster', page: 2, pageSize: 25});
+  });
+
+  it('delete goodwill ticket', () => {
+    apiService.deleteGoodwillTicket(7).subscribe();
+
+    const req = httpMock.expectOne({method: 'DELETE', url: '/distributions/goodwill-tickets/7'});
+    req.flush(null);
+    httpMock.verify();
+  });
+
   it('save statistics', () => {
     const requestBody: SaveDistributionStatisticRequest = {employeeCount: 100, selectedShelterIds: [1, 2, 3]};
     apiService.saveStatistic(requestBody.employeeCount, requestBody.selectedShelterIds).subscribe();

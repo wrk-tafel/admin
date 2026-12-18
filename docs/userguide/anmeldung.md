@@ -14,11 +14,51 @@ Unter **Anmeldung → Annahme** wird die Kundennummer eines Kunden eingegeben (o
 
 - **Kundennummer**: Manuelle Eingabe der Kundennummer, falls kein Scanner verwendet wird. Mit **Anzeigen** oder der Eingabetaste wird der Kunde geöffnet.
 - **Scanner**: Kompakter Bereich rechts in derselben Zeile zur Auswahl eines aktiven Scanners, falls mehrere Scanner-Handys im Einsatz sind (siehe [Scanner](#scanner) weiter unten). Der Status (Aktiv/Inaktiv) zeigt, ob eine Verbindung zum ausgewählten Scanner besteht. Da diese Auswahl in der Regel nur einmal pro Schicht getroffen wird, nimmt sie bewusst wenig Platz ein.
-- **Zuletzt angenommen**: Erscheint nach dem Annehmen eines Kunden als eigene Zeile mit Kundennummer und Ticket-Nummer sowie einem **Rückgängig**-Button, um eine falsch eingegebene Ticket-Nummer sofort zu korrigieren, ohne den Kunden erneut suchen zu müssen. Dieselbe Rückgängig-Aktion steht zusätzlich kurz als Hinweis mit Aktions-Button an.
+- **Kulanzpaket**: Gibt ein Ticket an Personen aus, die (noch) keine Kundennummer haben – siehe [Kulanzpaket](#kulanzpaket) weiter unten.
+- **Zuletzt angenommen**: Erscheint nach dem Annehmen eines Kunden (bzw. nach dem Ausgeben eines Kulanzpakets) als eigene Zeile mit Kundennummer und Ticket-Nummer sowie einem **Rückgängig**-Button, um eine falsch eingegebene Ticket-Nummer sofort zu korrigieren, ohne den Kunden erneut suchen zu müssen. Dieselbe Rückgängig-Aktion steht zusätzlich kurz als Hinweis mit Aktions-Button an.
 
 Wurde ein Kunde angezeigt, erscheint darunter ein großflächiges, farbiges Statusband (grün/gelb/rot) mit dem Status in großer Schrift sowie der entscheidenden Zusatzinformation direkt darunter: bei GÜLTIG bzw. GÜLTIG – läuft bald ab [innerhalb der nächsten 8 Wochen] das Gültig-bis-Datum, bei UNGÜLTIG das Datum, seit dem die Gültigkeit abgelaufen ist, und bei GESPERRT der hinterlegte Sperrgrund. Ist zusätzlich ein Unkostenbeitrag offen, wird der Betrag als eigene Kennzeichnung im Statusband angezeigt, damit er nicht übersehen wird. Liegt für den Haushalt noch keine unterschriebene Datenschutzerklärung als Dokument vor, erscheint dort ebenso eine Kennzeichnung "Datenschutzerklärung fehlt", damit das direkt bei der Annahme nachgeholt werden kann (Upload über die Kundendetailansicht, siehe [Kunden](kunden.md#dokumente)). Darunter stehen Kundennummer, Name, Geburtsdatum/Alter und Adresse in einer Zeile beisammen, sodass die Identität ohne weiteren Klick geprüft werden kann. Danach folgt die letzte Notiz zum Haushalt – ist eine vorhanden, ist sie farblich/mit Symbol hervorgehoben, da sie oft wichtige Hinweise für die Annahme enthält. Haushaltsgröße und Anzahl der Personen unter 3 Jahren werden als große Zahlen dargestellt, da diese beiden Werte bei jeder Annahme relevant sind. Die weiteren Haushaltspersonen werden darunter kompakt zeilenweise aufgelistet (Name, Geburtsdatum/Alter, Geschlecht, Land; nicht im Haushalt lebende Personen sind eigens gekennzeichnet und zählen nicht zur Haushaltsgröße). Bei aktivem Ausgabetag folgt die Eingabe einer Ticket-Nummer, um den Kunden mit **Annehmen** der laufenden Ausgabe zuzuweisen. Ein gesperrter Kunde erhält kein Ticket – auch dann nicht, wenn er gesperrt wurde, nachdem er hier angezeigt wurde: Die Anwendung lehnt die Zuweisung mit einer Meldung ab und lädt den Kunden neu, sodass das Statusband dann GESPERRT samt Sperrgrund zeigt. Ein Kunde mit abgelaufener Gültigkeit kann dagegen weiterhin angenommen werden. Der gesamte Ablauf ist so kompakt gehalten, dass er ohne Scrollen auf einen Bildschirm passt. Ist bereits ein Ticket zugewiesen, kann die Eingabe über **Abbrechen** verworfen bzw. das Ticket über den Papierkorb-Button wieder gelöscht werden.
 
 ![Kunden-Annahme mit Kunde](images/anmeldung-annahme-kunde.jpg)
+
+## Kulanzpaket
+
+Manchmal bekommt jemand ein Paket, der noch kein Kunde ist – etwa eine Person, die zur Aufnahme gekommen ist, aber die nötigen Unterlagen nicht dabei hat. Damit sie trotzdem ganz normal aufgerufen wird und auf der Kundenliste steht (statt händisch nachgetragen zu werden), gibt es in der **Kunden-Annahme** die Schaltfläche **Kulanzpaket**. Sie öffnet einen Dialog mit diesen Feldern:
+
+- **Vorname**, **Nachname** und **Geburtsdatum**: Wer das Paket bekommt (alle drei Pflicht), am besten so wie im Ausweis.
+- **Ticket-Nummer**: Die Nummer, die die Person erhält. Sie darf in der laufenden Ausgabe noch nicht vergeben sein – umgekehrt kann danach auch kein Kunde mehr diese Nummer bekommen. Ist die Nummer schon vergeben, bleibt der Dialog mit allen Eingaben offen, das Feld wird rot und darunter steht "Ticketnummer … bereits vergeben!"; nach Eingabe einer anderen Nummer geht es mit **Ausgeben** weiter.
+- **Personen**: Für wie viele Personen das Paket ist (mindestens 1).
+- **davon unter 3 Jahren**: Wie viele davon Kleinkinder sind; das kann nicht mehr sein als die Personenanzahl.
+
+Sobald Vorname, Nachname und Geburtsdatum eingegeben sind, zeigt der Dialog, ob diese Person schon einmal ein Kulanzpaket bekommen hat: entweder "Noch kein Kulanzpaket an diese Person ausgegeben." oder "Bereits … Kulanzpakete erhalten" mit Datum, Ticket-Nummer, Name, Geburtsdatum und Personenanzahl jedes früheren Pakets. Gefunden wird ein früheres Paket auch bei kleinen Abweichungen – nach denselben Regeln wie die Duplikaterkennung bei Kunden: bei gleichem Geburtsdatum und ähnlichem Namen (Tippfehler, andere Schreibweise wie "Mohamed"/"Mohammed", Vor- und Nachname vertauscht) mit dem Zusatz "(ähnlicher Name)", und bei gleichem Namen mit anderem Geburtsdatum (etwa ein Tippfehler im Datum) mit dem Zusatz "(gleicher Name, anderes Geburtsdatum)" – dann ohne das gespeicherte Geburtsdatum, da es nur über den Namen gefunden wurde. Groß-/Kleinschreibung spielt keine Rolle. So lässt sich die Aussage "Ich war schon einmal da" sofort überprüfen.
+
+Nach denselben Regeln wird auch unter den registrierten Kunden gesucht – über alle Personen eines Haushalts, nicht nur die Hauptperson. Gibt es einen Treffer, erscheint darüber rot der Hinweis "Möglicherweise bereits Kunde – bitte normal über die Kundennummer annehmen" mit Kundennummer, Name, Geburtsdatum, ob es eine weitere Person im Haushalt ist, und ob der Kunde gültig, abgelaufen oder gesperrt ist. Ist die Person bereits Kunde, wird sie wie gewohnt über die Kundennummer angenommen; ist der Kunde gesperrt, soll ein Kulanzpaket die Sperre nicht umgehen. Der Hinweis ist nur eine Information – ob es ein weiteres Paket gibt, entscheidet das Team. Wurde der Kunde nur über den Namen gefunden (anderes Geburtsdatum), steht sein Geburtsdatum nicht dabei.
+
+![Kulanzpaket – Person ist möglicherweise bereits Kunde](images/anmeldung-kulanzpaket-kunde.jpg)
+
+Der Name erscheint weder auf der Kundenliste noch am Ticket-Monitor. Nach einem Jahr (gerechnet ab dem Tag der Ausgabe) werden Name und Geburtsdatum automatisch gelöscht; das Paket selbst bleibt mit seiner Personenanzahl für die Statistik erhalten. Mit **Ausgeben** wird das Ticket vergeben; es erscheint als "Zuletzt angenommen: Kulanzpaket → Ticket …" und kann wie ein normaler Check-in über **Rückgängig** wieder zurückgenommen werden, solange es noch nicht aufgerufen wurde.
+
+![Kulanzpaket ausgeben](images/anmeldung-kulanzpaket.jpg)
+
+Ein Kulanzpaket verhält sich danach wie jedes andere Ticket, mit diesen Unterschieden:
+
+- Am **Ticket-Monitor – Steuerung** steht statt Haushaltsnummer und Name "Kulanzpaket (… Personen)". Da für ein Kulanzpaket kein Unkostenbeitrag anfällt, gibt es dort statt "bezahlt / nicht bezahlt / teilweise bezahlt" nur die Schaltfläche **Weiter (Kulanzpaket)** (Tastenkürzel Enter); **Überspringen** funktioniert wie gewohnt.
+- Auf der **Kundenliste** steht es an seiner Ticket-Nummer, in der Spalte der Kundennummer mit "Kulanz", und zählt bei der Anzahl der Haushalte und Personen mit.
+- In der **Übersicht** zählt es als angemeldetes Ticket mit seinen Personen.
+- Die Suche nach einer Ticket-Nummer in der Kundensuche meldet bei einem Kulanzpaket "Ticket … ist ein Kulanzpaket ohne Kundennummer.", da es keinen Kunden zum Öffnen gibt.
+- Unter **Kunden → Auswertungen → Kulanzpakete** sind alle ausgegebenen Kulanzpakete aufgelistet, siehe [Kulanzpakete-Liste](#kulanzpakete-liste).
+- Im **Tagesreport** und im Statistik-Export werden Kulanzpakete als eigene Zahl geführt ("Kulanzpakete / Personen"), nicht als Haushalte – in die Auswertungen nach Alter, Herkunftsland und Haushaltsgröße fließen sie nicht ein, da zu den Personen nichts weiter bekannt ist. Bei den versorgten Personen im Statistik-Export sind sie mitgezählt.
+
+![Ticket-Monitor – Steuerung bei einem Kulanzpaket](images/anmeldung-ticketmonitor-kulanzpaket.jpg)
+
+<a id="kulanzpakete-liste"></a>
+### Kulanzpakete-Liste
+
+Unter **Kunden → Auswertungen → Kulanzpakete** werden alle ausgegebenen Kulanzpakete aufgelistet, die neueste Ausgabe zuerst – mit Datum der Ausgabe, Ticket-Nummer, Name, Geburtsdatum und Personenanzahl (samt Kleinkindern unter 3 Jahren). Über das Feld **Name suchen** lässt sich die Liste auf einen Namen eingrenzen; Groß-/Kleinschreibung, Umlaute und "ß"/"ss" spielen dabei keine Rolle. Die Seite steht allen Benutzern mit der Berechtigung für die Kunden-Annahme zur Verfügung.
+
+![Kulanzpakete-Liste](images/anmeldung-kulanzpakete-liste.jpg)
+
+Ist bei einem Paket die Aufbewahrungsfrist von einem Jahr abgelaufen, steht statt des Namens "gelöscht" – das Paket selbst bleibt für die Statistik in der Liste.
 
 ## Scanner
 
@@ -51,6 +91,8 @@ Unter **Anmeldung → Ticket-Monitor** wird der Ablauf der Ticket-Ausgabe gesteu
 - **Unkostenbeitrag (bestehend)**: Direkt am Ticket-Panel angehängt, da er sich immer auf den gerade aufgerufenen Haushalt bezieht. Zeigt einen noch offenen Unkostenbeitrag des aktuellen Kunden aus einer früheren Ausgabe. Mit **Alles bezahlt** wird der offene Betrag zur Gänze als bezahlt vermerkt, über **Betrag eintragen** ein Teilbetrag erfasst und über **Betrag bearbeiten** ein bereits eingetragener Betrag korrigiert – jede Aktion öffnet einen eigenen Dialog.
 - **Monitor zeigt**: Ein Umschalter (Startzeit / Aktuelles Ticket) zeigt auf einen Blick, was der Kundenmonitor gerade anzeigt. Bei **Startzeit** erscheint zusätzlich das Eingabefeld für die Uhrzeit, ab der die Ticket-Nummern hochgezählt werden sollen, mit **Anzeigen** (oder Enter im Eingabefeld) zum Bestätigen. Die angezeigte Startzeit bleibt auch für einen erst danach geöffneten Monitor erhalten. **Aktuelles Ticket** springt sofort zur laufenden Ticket-Nummer.
 - **Live-Ansicht**: Maßstabsgetreue Vorschau (16:9) dessen, was auf dem Kundenmonitor angezeigt wird, mit einer Kennzeichnung, ob die Verbindung zum Monitor besteht. Über **Monitor öffnen** wird die Vollbildansicht (siehe unten) in einem neuen Fenster/Tab geöffnet, das z. B. auf einen zweiten Bildschirm gezogen werden kann.
+
+![Ticket-Monitor – Dialog "teilweise bezahlt"](images/anmeldung-ticketmonitor-teilweise-bezahlt.jpg)
 
 ## Ticket-Monitor – Vollbildansicht
 

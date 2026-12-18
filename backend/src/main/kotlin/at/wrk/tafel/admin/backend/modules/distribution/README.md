@@ -33,6 +33,16 @@ block over the actually-open one from another's.
 - **DistributionHouseholdEntity** (table `distributions_households`) — a household's ticket within a
   distribution: `ticketNumber`, `processed` (has this ticket already been called/served?),
   `costContributionPaid`, `skipped` (closed without being served - the household wasn't there).
+  A ticket can also be a **goodwill package** ("Kulanzpaket", `goodwill`): handed to persons who are
+  not a registered household, so `household` is `null` and the row records
+  `goodwillPersonCount`/`goodwillInfantCount` plus the recipient's `goodwillFirstname`/
+  `goodwillLastname` and `goodwillBirthDate` (required on hand-out, nullable once retention cleared it) (`ck_distributions_households_goodwill` allows
+  exactly one of the two shapes). The recipient is there only so check-in can see earlier packages
+  of the same person (`getGoodwillRecipientHistory`, matched like the household duplicate check: same birth date and a similar name by `soundex`/Levenshtein on `household_duplicate_name_key`, or the same name with another birth date - and, by the same rule, the registered persons it may be, `HouseholdRepository.findPersonsMatchingGoodwillRecipient`, so an existing customer gets a normal check-in instead; a match found by the name alone comes without its stored birth date, and the lookup is audited as `GoodwillRecipientHistory` with the matched customer numbers); it is never printed or shown on the ticket monitor, and `GoodwillRecipientRetentionService`
+  clears it once the distribution is older than `tafeladmin.goodwillDeletion.retentionTime` (1 year). It is queued, called and listed on the Kundenliste like any ticket, but
+  owes no cost contribution and has no demographics: the closing statistics count it separately
+  (`countGoodwillPackages`/`countGoodwillPersons`) rather than as a household. Anything reading
+  `ticket.household` has to expect `null`.
 - **DistributionStatisticEntity** / **DistributionStatisticShelterEntity** (tables
   `distributions_statistics`, and a shelter snapshot list) — the statistics snapshot for a
   *closed* distribution. `isEmpty()` is used to validate that a distribution isn't closed without
@@ -40,6 +50,7 @@ block over the actually-open one from another's.
 
 ### DistributionService (`internal/DistributionService.kt`)
 The core service. Notable methods: `createNewDistribution()`, `assignHouseholdToDistribution()`,
+`assignGoodwillTicket()` / `deleteGoodwillTicket()` / `getGoodwillRecipientHistory()` / `searchGoodwillPackages()` (goodwill packages, see above),
 `getCurrentTicketNumber()` / `closeCurrentTicketAndGetNext()` / `skipCurrentTicketAndGetNext()` /
 `reopenAndGetPreviousTicket()` / `deleteCurrentTicket()` (the ticket queue workflow),
 `getHouseholdIdForTicketNumber()`, `validateClose()` / `closeDistribution()`,
@@ -48,7 +59,7 @@ and `sendMails()` (manual re-send, see below).
 
 ### Controllers
 - **DistributionController** — `/api/distributions*`: list, create, close, notes, statistics,
-  household-list PDF, manual mail re-send, and the `distribution` SSE topic (`DistributionSseTopic`) that pushes
+  goodwill packages (`POST /goodwill-tickets`, `DELETE /goodwill-tickets/{ticketNumber}`, `POST /goodwill-tickets/recipient-history`, `POST /goodwill-tickets/search` for the "Kulanzpakete" list), household-list PDF, manual mail re-send, and the `distribution` SSE topic (`DistributionSseTopic`) that pushes
   `DistributionUpdateResponse` whenever the current distribution starts/ends. The response also
   carries `registeredCustomers` (the header's live count): the stream re-sends it whenever the
   count changes, driven by the `dashboard_update` notification, so the header needs no stream of its own.

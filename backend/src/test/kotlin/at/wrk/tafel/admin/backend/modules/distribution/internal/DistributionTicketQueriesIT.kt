@@ -9,18 +9,24 @@ import at.wrk.tafel.admin.backend.database.model.distribution.DistributionEntity
 import at.wrk.tafel.admin.backend.database.model.distribution.DistributionHouseholdEntity
 import at.wrk.tafel.admin.backend.database.model.distribution.DistributionHouseholdRepository
 import at.wrk.tafel.admin.backend.database.model.household.HouseholdEntity
+import at.wrk.tafel.admin.backend.database.model.household.HouseholdRepository
 import at.wrk.tafel.admin.backend.database.model.person.PersonEntity
 import at.wrk.tafel.admin.backend.database.model.staticdata.CountryEntity
 import at.wrk.tafel.admin.backend.modules.dashboard.internal.DashboardService
+import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillRecipient
 import jakarta.persistence.EntityManagerFactory
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.hibernate.SessionFactory
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager
+import org.springframework.data.domain.PageRequest
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDate
+import java.time.LocalDateTime
 
 /**
  * The frequent distribution requests read one ticket or a count - against the real queries, and
@@ -48,6 +54,9 @@ class DistributionTicketQueriesIT : TafelBaseIntegrationTest() {
 
     @Autowired
     private lateinit var dashboardService: DashboardService
+
+    @Autowired
+    private lateinit var householdRepository: HouseholdRepository
 
     private lateinit var distribution: DistributionEntity
     private lateinit var tickets: List<DistributionHouseholdEntity>
@@ -87,7 +96,7 @@ class DistributionTicketQueriesIT : TafelBaseIntegrationTest() {
         val ticket = tickets[3]
 
         assertThat(repository.findByDistributionIdAndTicketNumber(distribution.id!!, 4)?.id).isEqualTo(ticket.id)
-        assertThat(repository.findByDistributionIdAndHouseholdHouseholdId(distribution.id!!, ticket.household.householdId)?.id).isEqualTo(ticket.id)
+        assertThat(repository.findByDistributionIdAndHouseholdHouseholdId(distribution.id!!, ticket.household!!.householdId)?.id).isEqualTo(ticket.id)
         assertThat(repository.findByDistributionIdAndTicketNumber(distribution.id!!, 999)).isNull()
     }
 
@@ -110,9 +119,9 @@ class DistributionTicketQueriesIT : TafelBaseIntegrationTest() {
 
     @Test
     fun `counts additional persons without main persons and without the ones excluded from their household`() {
-        addPerson(tickets[0].household, excludeFromHousehold = false)
-        addPerson(tickets[0].household, excludeFromHousehold = true)
-        addPerson(tickets[1].household, excludeFromHousehold = false)
+        addPerson(tickets[0].household!!, excludeFromHousehold = false)
+        addPerson(tickets[0].household!!, excludeFromHousehold = true)
+        addPerson(tickets[1].household!!, excludeFromHousehold = false)
         testEntityManager.flush()
         val expected = countAdditionalPersonsThroughTheEntities()
 
@@ -121,7 +130,7 @@ class DistributionTicketQueriesIT : TafelBaseIntegrationTest() {
 
     @Test
     fun `a check-in reads the rows it checks, not the day's list`() {
-        val newHousehold = tickets[5].household.householdId
+        val newHousehold = tickets[5].household!!.householdId
 
         val loaded = ticketsLoadedBy { distributionService.assignHouseholdToDistribution(newHousehold, 100) }
 
@@ -160,6 +169,163 @@ class DistributionTicketQueriesIT : TafelBaseIntegrationTest() {
         return statistics.getEntityStatistics(DistributionHouseholdEntity::class.java.name).loadCount
     }
 
+    @Test
+    fun `a goodwill package is stored without a household and counts its further persons`() {
+        distributionService.assignGoodwillTicket(ticketNumber = 50, personCount = 3, infantCount = 1, recipient = GoodwillRecipient("Max", "Muster", LocalDate.of(1990, 5, 1)))
+        distributionService.assignGoodwillTicket(ticketNumber = 51, personCount = 1, infantCount = 0, recipient = GoodwillRecipient("Erika", "Muster", LocalDate.of(1985, 1, 2)))
+        testEntityManager.flush()
+        testEntityManager.clear()
+
+        val stored = repository.findByDistributionIdAndTicketNumber(distribution.id!!, 50)!!
+        assertThat(stored.household).isNull()
+        assertThat(stored.goodwill).isTrue()
+        assertThat(stored.goodwillPersonCount).isEqualTo(3)
+        assertThat(stored.goodwillInfantCount).isEqualTo(1)
+        assertThat(repository.countGoodwillAdditionalPersons(distribution.id!!)).isEqualTo(2)
+        assertThat(repository.countAdditionalPersons(distribution.id!!)).isEqualTo(countAdditionalPersonsThroughTheEntities())
+    }
+
+    @Test
+    fun `the database refuses a goodwill package that belongs to a household`() {
+        val household = tickets[0].household!!
+
+        assertThatThrownBy {
+            testEntityManager.persist(
+                DistributionHouseholdEntity(
+                    distribution = distribution,
+                    household = household,
+                    ticketNumber = 60,
+                    goodwill = true,
+                    goodwillPersonCount = 1,
+                    goodwillInfantCount = 0,
+                ),
+            )
+            testEntityManager.flush()
+        }.hasStackTraceContaining("ck_distributions_households_goodwill")
+    }
+
+    @Test
+    fun `the database refuses a ticket with neither a household nor a goodwill package`() {
+        assertThatThrownBy {
+            testEntityManager.persist(DistributionHouseholdEntity(distribution = distribution, household = null, ticketNumber = 61))
+            testEntityManager.flush()
+        }.hasStackTraceContaining("ck_distributions_households_goodwill")
+    }
+
+    @Test
+    fun `finds the earlier goodwill packages of a recipient, tolerating typos in the name or the birth date`() {
+        val birthDate = LocalDate.of(1990, 5, 1)
+        persistEarlierGoodwillPackage(LocalDateTime.now().minusWeeks(1), ticketNumber = 31, firstname = "Mohamed", lastname = "Muster", birthDate = birthDate)
+        persistEarlierGoodwillPackage(LocalDateTime.now().minusWeeks(2), ticketNumber = 32, firstname = "Muster", lastname = "Mohammed", birthDate = birthDate)
+        persistEarlierGoodwillPackage(LocalDateTime.now().minusWeeks(3), ticketNumber = 33, firstname = "Mohammed", lastname = "Muster", birthDate = LocalDate.of(1990, 1, 5))
+        // not the same person: another name with the same birth date, and a similar name with another birth date
+        persistEarlierGoodwillPackage(LocalDateTime.now().minusWeeks(4), ticketNumber = 34, firstname = "Anna", lastname = "Andere", birthDate = birthDate)
+        persistEarlierGoodwillPackage(LocalDateTime.now().minusWeeks(5), ticketNumber = 35, firstname = "Mohamed", lastname = "Muster", birthDate = LocalDate.of(1970, 1, 1))
+        testEntityManager.flush()
+        testEntityManager.clear()
+
+        val found = repository.findGoodwillPackagesOfRecipient("MOHAMMED", "muster", birthDate)
+
+        assertThat(found.map { it.ticketNumber }).containsExactly(31, 32, 33)
+        assertThat(found.map { it.exactName to it.sameBirthDate }).containsExactly(false to true, true to true, true to false)
+        assertThat(found.first().distributionStartedAt.toLocalDate()).isEqualTo(LocalDate.now().minusWeeks(1))
+    }
+
+    @Test
+    fun `finds the registered persons a goodwill recipient may be, main or additional, despite typos`() {
+        val household = tickets[0].household!!
+        val main = household.persons.first { it.isMainPerson }
+        val member = PersonEntity(household = household, country = country, isMainPerson = false)
+        member.firstname = "Mohamed"
+        member.lastname = "Beispiel"
+        member.birthDate = LocalDate.of(2001, 7, 8)
+        household.persons.add(member)
+        testEntityManager.persist(member)
+        testEntityManager.flush()
+        testEntityManager.clear()
+
+        // a typo in the first name, same birth date
+        val byTypo = householdRepository.findPersonsMatchingGoodwillRecipient(main.firstname!!.dropLast(1), main.lastname!!, main.birthDate!!)
+        // first and last name swapped, a different spelling, the additional person of the household
+        val bySpelling = householdRepository.findPersonsMatchingGoodwillRecipient("Beispiel", "Mohammed", LocalDate.of(2001, 7, 8))
+        // the exact name with another birth date
+        val byName = householdRepository.findPersonsMatchingGoodwillRecipient("Mohamed", "Beispiel", LocalDate.of(2001, 8, 7))
+        val nobody = householdRepository.findPersonsMatchingGoodwillRecipient("Mohamed", "Anders", LocalDate.of(2001, 7, 8))
+
+        assertThat(byTypo.map { Triple(it.householdId, it.mainPerson, it.exactName to it.sameBirthDate) })
+            .containsExactly(Triple(household.householdId, true, false to true))
+        assertThat(bySpelling.map { Triple(it.householdId, it.mainPerson, it.exactName to it.sameBirthDate) })
+            .containsExactly(Triple(household.householdId, false, false to true))
+        assertThat(byName.map { it.exactName to it.sameBirthDate }).containsExactly(true to false)
+        assertThat(byName.single().validUntil).isEqualTo(household.validUntil)
+        assertThat(byName.single().locked).isFalse()
+        assertThat(nobody).isEmpty()
+    }
+
+    @Test
+    fun `lists the goodwill packages newest first and searches the folded name`() {
+        persistEarlierGoodwillPackage(LocalDateTime.now().minusWeeks(1), ticketNumber = 31, firstname = "Jürgen", lastname = "Groß", birthDate = LocalDate.of(1980, 2, 3))
+        persistEarlierGoodwillPackage(LocalDateTime.now().minusWeeks(2), ticketNumber = 32, firstname = "Anna", lastname = "Andere", birthDate = LocalDate.of(1980, 2, 3))
+        val cleared = persistEarlierGoodwillPackage(LocalDateTime.now().minusYears(2), ticketNumber = 33, firstname = "Alt", lastname = "Alt", birthDate = LocalDate.of(1980, 2, 3))
+        testEntityManager.flush()
+        repository.clearGoodwillRecipientsOfDistributionsStartedBefore(LocalDateTime.now().minusYears(1))
+        testEntityManager.clear()
+
+        val all = repository.findGoodwillPackages(null, PageRequest.of(0, 2))
+        val found = repository.findGoodwillPackages("jurgen gross", PageRequest.of(0, 10))
+
+        assertThat(all.totalElements).isEqualTo(3)
+        assertThat(all.content.map { it.ticketNumber }).containsExactly(31, 32)
+        assertThat(found.content.map { it.ticketNumber }).containsExactly(31)
+        assertThat(found.content.single().lastname).isEqualTo("Groß")
+        assertThat(repository.findGoodwillPackages(null, PageRequest.of(1, 2)).content.single().ticketNumber).isEqualTo(cleared.ticketNumber)
+    }
+
+    @Test
+    fun `clearing the recipients forgets only the names of old distributions`() {
+        val old = persistEarlierGoodwillPackage(LocalDateTime.now().minusYears(2), ticketNumber = 30, firstname = "Max", lastname = "Muster", birthDate = LocalDate.of(1990, 5, 1))
+        distributionService.assignGoodwillTicket(ticketNumber = 53, personCount = 1, infantCount = 0, recipient = GoodwillRecipient("Max", "Muster", LocalDate.of(1990, 5, 1)))
+        testEntityManager.flush()
+
+        val cleared = repository.clearGoodwillRecipientsOfDistributionsStartedBefore(LocalDateTime.now().minusYears(1))
+        testEntityManager.clear()
+
+        assertThat(cleared).isEqualTo(1)
+        val oldAfter = repository.findById(old.id!!).orElseThrow()
+        assertThat(oldAfter.goodwillFirstname).isNull()
+        assertThat(oldAfter.goodwillLastname).isNull()
+        assertThat(oldAfter.goodwillBirthDate).isNull()
+        assertThat(oldAfter.goodwillPersonCount).isEqualTo(2)
+        assertThat(repository.findByDistributionIdAndTicketNumber(distribution.id!!, 53)!!.goodwillLastname).isEqualTo("Muster")
+        assertThat(repository.clearGoodwillRecipientsOfDistributionsStartedBefore(LocalDateTime.now().minusYears(1))).isZero()
+    }
+
+    private fun persistEarlierGoodwillPackage(
+        startedAt: LocalDateTime,
+        ticketNumber: Int,
+        firstname: String,
+        lastname: String,
+        birthDate: LocalDate,
+    ): DistributionHouseholdEntity {
+        val earlierDistribution = testEntityManager.persist(
+            DistributionEntity(startedAt = startedAt, startedByUser = distribution.startedByUser).apply { endedAt = startedAt.plusHours(4) },
+        )
+        return testEntityManager.persist(
+            DistributionHouseholdEntity(
+                distribution = earlierDistribution,
+                household = null,
+                ticketNumber = ticketNumber,
+                processed = true,
+                goodwill = true,
+                goodwillPersonCount = 2,
+                goodwillInfantCount = 0,
+                goodwillFirstname = firstname,
+                goodwillLastname = lastname,
+                goodwillBirthDate = birthDate,
+            ),
+        )
+    }
+
     private fun addPerson(household: HouseholdEntity, excludeFromHousehold: Boolean) {
         val person = PersonEntity(household = household, country = country, isMainPerson = false)
         person.lastname = "Additional"
@@ -170,7 +336,7 @@ class DistributionTicketQueriesIT : TafelBaseIntegrationTest() {
     }
 
     private fun countAdditionalPersonsThroughTheEntities(): Long = tickets
-        .flatMap { it.household.additionalPersons() }
+        .flatMap { it.household!!.additionalPersons() }
         .count { !it.excludeFromHousehold }
         .toLong()
 }

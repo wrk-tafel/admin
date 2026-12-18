@@ -142,6 +142,31 @@ class MissingCostContributionServiceTest {
     }
 
     @Test
+    fun `an unpaid goodwill package charges nobody`() {
+        val mockStaticValue = mockk<StaticValueEntity>().apply {
+            every { amount } returns BigDecimal("4")
+        }
+        every {
+            staticValueRepository.findSingleValueOfType(StaticValueType.COST_CONTRIBUTION, any())
+        } returns mockStaticValue
+        val distribution = mockk<DistributionEntity>()
+        every { distribution.households } returns listOf(
+            DistributionHouseholdEntity(
+                distribution = distribution,
+                household = null,
+                ticketNumber = 1,
+                processed = true,
+                costContributionPaid = false,
+                costContributionPaidAmount = BigDecimal("1"),
+            ),
+        )
+
+        service.addMissingCostContributions(distribution)
+
+        verify(exactly = 0) { householdRepository.save(any()) }
+    }
+
+    @Test
     fun `cost contributions static value missing`() {
         every { staticValueRepository.findSingleValueOfType(StaticValueType.COST_CONTRIBUTION, any()) } returns null
 

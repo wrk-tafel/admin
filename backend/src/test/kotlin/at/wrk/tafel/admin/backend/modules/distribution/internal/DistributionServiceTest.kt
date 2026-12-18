@@ -9,6 +9,9 @@ import at.wrk.tafel.admin.backend.database.common.lock.AdvisoryLockKey
 import at.wrk.tafel.admin.backend.database.common.lock.AdvisoryLockService
 import at.wrk.tafel.admin.backend.database.model.auth.UserRepository
 import at.wrk.tafel.admin.backend.database.model.distribution.*
+import at.wrk.tafel.admin.backend.database.model.distribution.GoodwillPackageListRow
+import at.wrk.tafel.admin.backend.database.model.distribution.GoodwillPackageMatchRow
+import at.wrk.tafel.admin.backend.database.model.household.GoodwillCustomerMatchRow
 import at.wrk.tafel.admin.backend.database.model.household.HouseholdEntity
 import at.wrk.tafel.admin.backend.database.model.household.HouseholdRepository
 import at.wrk.tafel.admin.backend.database.model.logistics.FoodCollectionEntity
@@ -26,6 +29,11 @@ import at.wrk.tafel.admin.backend.modules.distribution.events.DistributionStarte
 import at.wrk.tafel.admin.backend.modules.distribution.events.FoodHandoutStartedEvent
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.DistributionItem
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.DistributionUpdateResponse
+import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillCustomerMatchItem
+import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillPackageItem
+import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillPackageListItem
+import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillPackageMatch
+import at.wrk.tafel.admin.backend.modules.distribution.internal.model.GoodwillRecipient
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.HouseholdListItem
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.HouseholdListPdfModel
 import at.wrk.tafel.admin.backend.modules.distribution.internal.ticket.TicketScreenTicketResponse
@@ -58,6 +66,8 @@ import org.junit.jupiter.api.*
 import org.junit.jupiter.api.extension.ExtendWith
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.data.domain.PageImpl
+import org.springframework.data.domain.PageRequest
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.core.context.SecurityContextHolder
@@ -226,7 +236,7 @@ internal class DistributionServiceTest {
             tickets().firstOrNull { it.ticketNumber == secondArg<Int>() }
         }
         every { distributionHouseholdRepository.findByDistributionIdAndHouseholdHouseholdId(any(), any()) } answers {
-            tickets().filter { it.household.householdId == secondArg<Long>() }.minByOrNull { it.processed }
+            tickets().filter { it.household?.householdId == secondArg<Long>() }.minByOrNull { it.processed }
         }
         every { distributionHouseholdRepository.findFirstByDistributionIdAndProcessedFalseOrderByTicketNumberAsc(any()) } answers {
             tickets().filterNot { it.processed }.minByOrNull { it.ticketNumber }
@@ -1014,6 +1024,359 @@ internal class DistributionServiceTest {
     }
 
     @Test
+    fun `generate customerlist pdf lists a goodwill package at its ticket number and counts its persons`() {
+        val localTestDistributionEntity = DistributionEntity(startedAt = LocalDateTime.now(), startedByUser = testUserEntity).apply {
+            id = 123
+            endedAt = null
+        }
+        val householdTicket = DistributionHouseholdEntity(
+            distribution = localTestDistributionEntity,
+            household = testHouseholdEntity2,
+            ticketNumber = 10,
+        ).apply { id = 10 }
+        val goodwillTicket = goodwillTicket(localTestDistributionEntity, ticketNumber = 5, personCount = 3, infantCount = 1)
+
+        every { distributionRepository.findFirstByEndedAtIsNullOrderByStartedAtDesc() } returns localTestDistributionEntity
+        every { distributionHouseholdRepository.findByDistributionId(123) } returns listOf(householdTicket, goodwillTicket)
+        every { pdfService.generatePdf(any(), any()) } returns ByteArray(0)
+
+        service.generateHouseholdListPdf()
+
+        val householdListPdfModelSlot = slot<HouseholdListPdfModel>()
+        verify { pdfService.generatePdf(capture(householdListPdfModelSlot), any()) }
+
+        val pdfModel = householdListPdfModelSlot.captured
+        assertThat(pdfModel.households).containsExactly(
+            HouseholdListItem(ticketNumber = 5, householdId = null, goodwill = true, countPersons = 3, countInfants = 1),
+            HouseholdListItem(ticketNumber = 10, householdId = 200, countPersons = 1, countInfants = 0),
+        )
+        assertThat(pdfModel.countHouseholdsOverall).isEqualTo(2)
+        assertThat(pdfModel.countPersonsOverall).isEqualTo(4)
+    }
+
+    @Test
+    fun `assign goodwill ticket saves a ticket without a household`() {
+        val activeDistribution = testDistributionEntity.apply {
+            endedAt = null
+            households = emptyList()
+        }
+        every { distributionRepository.findFirstByEndedAtIsNullOrderByStartedAtDesc() } returns activeDistribution
+        every { distributionHouseholdRepository.save(any()) } returns mockk()
+        every { distributionRepository.markCheckinStarted(activeDistribution.id!!, any()) } returns 1
+
+        service.assignGoodwillTicket(ticketNumber = 77, personCount = 2, infantCount = 1, recipient = GoodwillRecipient(" Max ", "Muster ", LocalDate.of(1990, 5, 1)))
+
+        verify {
+            distributionHouseholdRepository.save(
+                withArg {
+                    assertThat(it.household).isNull()
+                    assertThat(it.goodwill).isTrue()
+                    assertThat(it.goodwillPersonCount).isEqualTo(2)
+                    assertThat(it.goodwillInfantCount).isEqualTo(1)
+                    assertThat(it.goodwillFirstname).isEqualTo("Max")
+                    assertThat(it.goodwillLastname).isEqualTo("Muster")
+                    assertThat(it.goodwillBirthDate).isEqualTo(LocalDate.of(1990, 5, 1))
+                    assertThat(it.ticketNumber).isEqualTo(77)
+                    assertThat(it.distribution).isEqualTo(activeDistribution)
+                },
+            )
+        }
+        verify(exactly = 1) { advisoryLockService.acquireLock(AdvisoryLockKey.CLOSE_DISTRIBUTION) }
+        verify { advisoryLockService.withLock<Any>(AdvisoryLockKey.ASSIGN_HOUSEHOLD_TO_DISTRIBUTION, any()) }
+        verify { eventPublisher.publishEvent(CheckinStartedEvent(activeDistribution.id!!)) }
+    }
+
+    @Test
+    fun `assign goodwill ticket refuses a ticket number that is taken`() {
+        val activeDistribution = DistributionEntity(startedAt = LocalDateTime.now(), startedByUser = testUserEntity).apply {
+            id = 123
+            endedAt = null
+            households = listOf(testDistributionHouseholdEntity1)
+        }
+        every { distributionRepository.findFirstByEndedAtIsNullOrderByStartedAtDesc() } returns activeDistribution
+
+        val exception = assertThrows<ConflictException> {
+            service.assignGoodwillTicket(ticketNumber = testDistributionHouseholdEntity1.ticketNumber, personCount = 1, infantCount = 0, recipient = testRecipient)
+        }
+
+        assertThat(exception.body.detail).isEqualTo("Ticketnummer ${testDistributionHouseholdEntity1.ticketNumber} bereits vergeben!")
+        verify(exactly = 0) { distributionHouseholdRepository.save(any()) }
+    }
+
+    @Test
+    fun `assign goodwill ticket refuses more infants than persons`() {
+        val exception = assertThrows<BusinessRuleException> {
+            service.assignGoodwillTicket(ticketNumber = 1, personCount = 1, infantCount = 2, recipient = testRecipient)
+        }
+
+        assertThat(exception.body.detail).isEqualTo("Es können nicht mehr Kinder unter 3 Jahren als Personen angegeben werden!")
+    }
+
+    @Test
+    fun `assign goodwill ticket refuses a blank name`() {
+        val exception = assertThrows<BusinessRuleException> {
+            service.assignGoodwillTicket(ticketNumber = 1, personCount = 1, infantCount = 0, recipient = GoodwillRecipient("  ", "Muster", LocalDate.of(1990, 5, 1)))
+        }
+
+        assertThat(exception.body.detail).isEqualTo("Vor- und Nachname sind für ein Kulanzpaket erforderlich!")
+        verify(exactly = 0) { distributionHouseholdRepository.save(any()) }
+    }
+
+    @Test
+    fun `goodwill recipient history lists the earlier packages found by trimmed name`() {
+        every {
+            distributionHouseholdRepository.findGoodwillPackagesOfRecipient("Max", "Muster", LocalDate.of(1990, 5, 1))
+        } returns listOf(
+            matchRow(ticketNumber = 12, exactName = true, sameBirthDate = true),
+            matchRow(ticketNumber = 11, exactName = false, sameBirthDate = true),
+            matchRow(ticketNumber = 10, exactName = true, sameBirthDate = false),
+        )
+        every {
+            householdRepository.findPersonsMatchingGoodwillRecipient("Max", "Muster", LocalDate.of(1990, 5, 1))
+        } returns listOf(
+            customerRow(householdId = 4711L, exactName = false, sameBirthDate = true),
+            customerRow(householdId = 4712L, exactName = true, sameBirthDate = false),
+        )
+
+        val result = service.getGoodwillRecipientHistory(GoodwillRecipient(" Max", "Muster ", LocalDate.of(1990, 5, 1)))
+
+        assertThat(result.items.first()).isEqualTo(
+            GoodwillPackageItem(
+                distributionDate = LocalDate.of(2026, 11, 3),
+                ticketNumber = 12,
+                firstname = "Max",
+                lastname = "Muster",
+                birthDate = LocalDate.of(1990, 5, 1),
+                personCount = 2,
+                match = GoodwillPackageMatch.SAME,
+            ),
+        )
+        assertThat(result.items.map { it.match }).containsExactly(
+            GoodwillPackageMatch.SAME,
+            GoodwillPackageMatch.SIMILAR_NAME,
+            GoodwillPackageMatch.OTHER_BIRTH_DATE,
+        )
+        assertThat(result.items.map { it.birthDate }).containsExactly(LocalDate.of(1990, 5, 1), LocalDate.of(1990, 5, 1), null)
+        assertThat(result.customers).containsExactly(
+            GoodwillCustomerMatchItem(
+                customerId = 4711,
+                firstname = "Max",
+                lastname = "Muster",
+                birthDate = LocalDate.of(1990, 5, 1),
+                mainPerson = false,
+                validUntil = LocalDate.of(2027, 1, 31),
+                locked = true,
+                match = GoodwillPackageMatch.SIMILAR_NAME,
+            ),
+            // found by the name alone - its birth date was not known to the caller, so it isn't shown
+            GoodwillCustomerMatchItem(
+                customerId = 4712,
+                firstname = "Max",
+                lastname = "Muster",
+                birthDate = null,
+                mainPerson = false,
+                validUntil = LocalDate.of(2027, 1, 31),
+                locked = true,
+                match = GoodwillPackageMatch.OTHER_BIRTH_DATE,
+            ),
+        )
+        verify {
+            auditLogWriter.record(
+                AuditLogWriter.PendingEntry(
+                    entityType = AuditScope.GOODWILL_RECIPIENT_HISTORY_ENTITY_TYPE,
+                    entityId = null,
+                    businessKey = "3 Treffer, Kunden: 4711, 4712",
+                    operation = AuditOperation.READ,
+                    changedFields = emptyMap(),
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun `search goodwill packages pages the list and audits the read without the search term`() {
+        val row = object : GoodwillPackageListRow {
+            override val distributionStartedAt = LocalDateTime.of(2026, 11, 3, 8, 0)
+            override val ticketNumber = 12
+            override val firstname: String? = null
+            override val lastname: String? = null
+            override val birthDate: LocalDate? = null
+            override val personCount = 3
+            override val infantCount = 1
+        }
+        every { distributionHouseholdRepository.findGoodwillPackages("Muster", PageRequest.of(1, 25)) } returns
+            PageImpl(listOf(row), PageRequest.of(1, 25), 26)
+
+        val result = service.searchGoodwillPackages(" Muster ", page = 2, pageSize = 25)
+
+        assertThat(result.items).containsExactly(
+            GoodwillPackageListItem(
+                distributionDate = LocalDate.of(2026, 11, 3),
+                ticketNumber = 12,
+                firstname = null,
+                lastname = null,
+                birthDate = null,
+                personCount = 3,
+                infantCount = 1,
+            ),
+        )
+        assertThat(result.totalCount).isEqualTo(26)
+        assertThat(result.currentPage).isEqualTo(2)
+        assertThat(result.totalPages).isEqualTo(2)
+        assertThat(result.pageSize).isEqualTo(25)
+        verify {
+            auditLogWriter.record(
+                AuditLogWriter.PendingEntry(
+                    entityType = AuditScope.GOODWILL_PACKAGE_LIST_ENTITY_TYPE,
+                    entityId = null,
+                    businessKey = "Suche, 26 Treffer",
+                    operation = AuditOperation.READ,
+                    changedFields = emptyMap(),
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun `search goodwill packages without a term lists them all`() {
+        every { distributionHouseholdRepository.findGoodwillPackages(null, any()) } returns PageImpl(emptyList())
+
+        service.searchGoodwillPackages("  ", page = null, pageSize = null)
+
+        verify { distributionHouseholdRepository.findGoodwillPackages(null, PageRequest.of(0, 10)) }
+    }
+
+    @Test
+    fun `a household cannot take the ticket number of a goodwill package`() {
+        val activeDistribution = DistributionEntity(startedAt = LocalDateTime.now(), startedByUser = testUserEntity).apply {
+            id = 123
+            endedAt = null
+        }
+        activeDistribution.households = listOf(goodwillTicket(activeDistribution, ticketNumber = 5))
+        every { distributionRepository.findFirstByEndedAtIsNullOrderByStartedAtDesc() } returns activeDistribution
+        every { householdRepository.findByHouseholdId(100) } returns testHouseholdEntity1
+
+        val exception = assertThrows<ConflictException> {
+            service.assignHouseholdToDistribution(householdId = 100, ticketNumber = 5)
+        }
+
+        assertThat(exception.body.detail).isEqualTo("Ticketnummer 5 bereits vergeben!")
+    }
+
+    @Test
+    fun `delete goodwill ticket removes an uncalled goodwill package`() {
+        val activeDistribution = DistributionEntity(startedAt = LocalDateTime.now(), startedByUser = testUserEntity).apply {
+            id = 123
+            endedAt = null
+        }
+        val ticket = goodwillTicket(activeDistribution, ticketNumber = 5)
+        activeDistribution.households = listOf(ticket)
+        every { distributionRepository.findFirstByEndedAtIsNullOrderByStartedAtDesc() } returns activeDistribution
+
+        service.deleteGoodwillTicket(5)
+
+        verify { distributionHouseholdRepository.deleteUnprocessed(ticket.id!!) }
+    }
+
+    @Test
+    fun `delete goodwill ticket refuses a household's ticket`() {
+        val activeDistribution = DistributionEntity(startedAt = LocalDateTime.now(), startedByUser = testUserEntity).apply {
+            id = 123
+            endedAt = null
+            households = listOf(testDistributionHouseholdEntity1)
+        }
+        every { distributionRepository.findFirstByEndedAtIsNullOrderByStartedAtDesc() } returns activeDistribution
+
+        assertThrows<BusinessRuleException> { service.deleteGoodwillTicket(testDistributionHouseholdEntity1.ticketNumber) }
+
+        verify(exactly = 0) { distributionHouseholdRepository.deleteUnprocessed(any()) }
+    }
+
+    @Test
+    fun `delete goodwill ticket of an unknown ticket number does nothing`() {
+        val activeDistribution = DistributionEntity(startedAt = LocalDateTime.now(), startedByUser = testUserEntity).apply {
+            id = 123
+            endedAt = null
+            households = emptyList()
+        }
+        every { distributionRepository.findFirstByEndedAtIsNullOrderByStartedAtDesc() } returns activeDistribution
+
+        service.deleteGoodwillTicket(5)
+
+        verify(exactly = 0) { distributionHouseholdRepository.deleteUnprocessed(any()) }
+    }
+
+    @Test
+    fun `get current ticket-screen ticket marks a goodwill package`() {
+        val activeDistribution = DistributionEntity(startedAt = LocalDateTime.now(), startedByUser = testUserEntity).apply {
+            id = 123
+            endedAt = null
+        }
+        activeDistribution.households = listOf(goodwillTicket(activeDistribution, ticketNumber = 5, personCount = 4))
+        every { distributionRepository.findFirstByEndedAtIsNullOrderByStartedAtDesc() } returns activeDistribution
+
+        val result = service.getCurrentTicketScreenTicket()
+
+        assertThat(result.ticketNumber).isEqualTo(5)
+        assertThat(result.goodwill).isTrue()
+        assertThat(result.goodwillPersonCount).isEqualTo(4)
+        assertThat(result.householdId).isNull()
+        assertThat(result.householdName).isNull()
+        assertThat(result.pendingCostContribution).isNull()
+    }
+
+    @Test
+    fun `ticket lookup of a goodwill package finds no household`() {
+        val activeDistribution = DistributionEntity(startedAt = LocalDateTime.now(), startedByUser = testUserEntity).apply {
+            id = 123
+            endedAt = null
+        }
+        activeDistribution.households = listOf(goodwillTicket(activeDistribution, ticketNumber = 5))
+        every { distributionRepository.findFirstByEndedAtIsNullOrderByStartedAtDesc() } returns activeDistribution
+
+        assertThat(service.getHouseholdIdForTicketNumber(5)).isNull()
+    }
+
+    private val testRecipient = GoodwillRecipient(firstname = "Max", lastname = "Muster", birthDate = LocalDate.of(1990, 5, 1))
+
+    private fun customerRow(householdId: Long, exactName: Boolean, sameBirthDate: Boolean) = object : GoodwillCustomerMatchRow {
+        override val householdId = householdId
+        override val firstname = "Max"
+        override val lastname = "Muster"
+        override val birthDate = LocalDate.of(1990, 5, 1)
+        override val mainPerson = false
+        override val validUntil = LocalDate.of(2027, 1, 31)
+        override val locked = true
+        override val exactName = exactName
+        override val sameBirthDate = sameBirthDate
+    }
+
+    private fun matchRow(ticketNumber: Int, exactName: Boolean, sameBirthDate: Boolean) = object : GoodwillPackageMatchRow {
+        override val distributionStartedAt = LocalDateTime.of(2026, 11, 3, 8, 0)
+        override val ticketNumber = ticketNumber
+        override val firstname = "Max"
+        override val lastname = "Muster"
+        override val birthDate = LocalDate.of(1990, 5, 1)
+        override val personCount = 2
+        override val exactName = exactName
+        override val sameBirthDate = sameBirthDate
+    }
+
+    private fun goodwillTicket(
+        distribution: DistributionEntity,
+        ticketNumber: Int,
+        personCount: Int = 1,
+        infantCount: Int = 0,
+    ) = DistributionHouseholdEntity(
+        distribution = distribution,
+        household = null,
+        ticketNumber = ticketNumber,
+        goodwill = true,
+        goodwillPersonCount = personCount,
+        goodwillInfantCount = infantCount,
+    ).apply { id = 1000L + ticketNumber }
+
+    @Test
     fun `get current ticketNumber without registered customers`() {
         val activeDistribution = testDistributionEntity.apply { endedAt = null }
         every { distributionRepository.findFirstByEndedAtIsNullOrderByStartedAtDesc() } returns activeDistribution
@@ -1128,7 +1491,7 @@ internal class DistributionServiceTest {
         every { distributionRepository.findFirstByEndedAtIsNullOrderByStartedAtDesc() } returns testDistributionEntity
 
         val distributionHouseholdEntity = service.getCurrentTicketNumber(
-            testDistributionHouseholdEntity2.household.householdId,
+            testDistributionHouseholdEntity2.household!!.householdId,
         )
 
         assertThat(distributionHouseholdEntity?.ticketNumber).isEqualTo(51)
@@ -1368,6 +1731,29 @@ internal class DistributionServiceTest {
             distributionHouseholdRepository.save(
                 withArg {
                     assertThat(it.costContributionPaid).isFalse()
+                    assertThat(it.processed).isTrue()
+                },
+            )
+        }
+    }
+
+    @Test
+    fun `close current ticket never records a goodwill package as unpaid`() {
+        every { distributionHouseholdRepository.save(any()) } returns mockk<DistributionHouseholdEntity>()
+        val activeDistribution = DistributionEntity(startedAt = LocalDateTime.now(), startedByUser = testUserEntity).apply {
+            id = 123
+            endedAt = null
+        }
+        activeDistribution.households = listOf(goodwillTicket(activeDistribution, ticketNumber = 5))
+        every { distributionRepository.findFirstByEndedAtIsNullOrderByStartedAtDesc() } returns activeDistribution
+
+        service.closeCurrentTicketAndGetNext(costContributionPaid = false, costContributionPaidAmount = BigDecimal("2.00"))
+
+        verify {
+            distributionHouseholdRepository.save(
+                withArg {
+                    assertThat(it.costContributionPaid).isTrue()
+                    assertThat(it.costContributionPaidAmount).isNull()
                     assertThat(it.processed).isTrue()
                 },
             )
@@ -1745,7 +2131,7 @@ internal class DistributionServiceTest {
         }
         every { distributionRepository.findFirstByEndedAtIsNullOrderByStartedAtDesc() } returns testDistributionEntity
 
-        service.deleteCurrentTicket(testDistributionHouseholdEntity2.household.householdId)
+        service.deleteCurrentTicket(testDistributionHouseholdEntity2.household!!.householdId)
 
         verify(exactly = 1) { distributionHouseholdRepository.deleteUnprocessed(testDistributionHouseholdEntity2.id!!) }
     }

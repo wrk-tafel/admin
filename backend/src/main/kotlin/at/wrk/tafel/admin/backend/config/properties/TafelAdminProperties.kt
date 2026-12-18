@@ -43,6 +43,7 @@ class TafelAdminProperties {
     var householdLockReview: TafelAdminHouseholdLockReviewProperties = TafelAdminHouseholdLockReviewProperties()
     var userDeletion: TafelAdminUserRetentionProperties = TafelAdminUserRetentionProperties()
     var employeeDeletion: TafelAdminEmployeeRetentionProperties = TafelAdminEmployeeRetentionProperties()
+    var goodwillDeletion: TafelAdminGoodwillRetentionProperties = TafelAdminGoodwillRetentionProperties()
     var mail: TafelAdminMailProperties? = null
     var mfa: TafelAdminMfaProperties = TafelAdminMfaProperties()
     var passwordReset: TafelAdminPasswordResetProperties = TafelAdminPasswordResetProperties()
@@ -281,6 +282,30 @@ class TafelAdminEmployeeRetentionProperties {
      * or less switches the ceiling off entirely.
      */
     var maxDeletionsPerRun: Long = 50
+}
+
+/**
+ * How long check-in remembers who received a goodwill package ("Kulanzpaket") - see
+ * `GoodwillRecipientRetentionService`. Only the name and birth date are cleared; the package itself
+ * stays with its person counts, which the statistics need. Read per use.
+ *
+ * `tafeladmin.goodwillDeletion.cleanupCron` - default 06:45 daily, after `employeeDeletion` at 06:30 -
+ * is a plain `application.yml` placeholder for the same startup-only reason as the others.
+ */
+@ExcludeFromTestCoverage
+class TafelAdminGoodwillRetentionProperties {
+    /**
+     * Kill switch for the whole job, independent of [retentionTime].
+     */
+    var enabled: Boolean = true
+
+    /**
+     * How long after the distribution was started a goodwill recipient's name is kept - a [Period] for
+     * the same reason as `userDeletion.retentionTime`. Defaults to 1 year: long enough to recognise
+     * someone who comes back, short for people who never became customers. A zero or negative period
+     * keeps every name instead of clearing them all.
+     */
+    var retentionTime: Period = Period.ofYears(1)
 }
 
 /**

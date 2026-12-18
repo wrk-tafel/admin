@@ -1,5 +1,6 @@
 package at.wrk.tafel.admin.backend.modules.distribution
 
+import at.wrk.tafel.admin.backend.common.api.PagedResponse
 import at.wrk.tafel.admin.backend.database.common.sseoutbox.SseOutboxService
 import at.wrk.tafel.admin.backend.database.model.distribution.DistributionEntity
 import at.wrk.tafel.admin.backend.modules.distribution.DistributionController.Companion.DISTRIBUTION_UPDATE_NOTIFICATION_NAME
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.http.HttpStatus
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 @ExtendWith(MockKExtension::class)
@@ -284,6 +286,60 @@ internal class DistributionControllerTest {
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.NO_CONTENT)
         assertThat(response.body).isNull()
+    }
+
+    @Test
+    fun `assign goodwill ticket`() {
+        val response = controller.assignGoodwillTicket(
+            GoodwillTicketRequest(
+                ticketNumber = 7,
+                personCount = 3,
+                infantCount = 1,
+                firstname = "Max",
+                lastname = "Muster",
+                birthDate = LocalDate.of(1990, 5, 1),
+            ),
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CREATED)
+        verify {
+            service.assignGoodwillTicket(
+                ticketNumber = 7,
+                personCount = 3,
+                infantCount = 1,
+                recipient = GoodwillRecipient("Max", "Muster", LocalDate.of(1990, 5, 1)),
+            )
+        }
+    }
+
+    @Test
+    fun `search goodwill packages`() {
+        val result = PagedResponse<GoodwillPackageListItem>(items = emptyList(), totalCount = 0, currentPage = 1, totalPages = 0, pageSize = 10)
+        every { service.searchGoodwillPackages("Muster", 1, 10) } returns result
+
+        val response = controller.searchGoodwillPackages(GoodwillPackageSearchRequest(searchInput = "Muster", page = 1, pageSize = 10))
+
+        assertThat(response).isEqualTo(result)
+    }
+
+    @Test
+    fun `goodwill recipient history`() {
+        val history = GoodwillRecipientHistoryResponse(items = emptyList())
+        every { service.getGoodwillRecipientHistory(GoodwillRecipient("Max", "Muster", LocalDate.of(1990, 5, 1))) } returns history
+
+        val response = controller.getGoodwillRecipientHistory(
+            GoodwillRecipientSearchRequest(firstname = "Max", lastname = "Muster", birthDate = LocalDate.of(1990, 5, 1)),
+        )
+
+        assertThat(response).isEqualTo(history)
+    }
+
+    @Test
+    fun `delete goodwill ticket`() {
+        val response = controller.deleteGoodwillTicket(7)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.NO_CONTENT)
+        verify { service.deleteGoodwillTicket(7) }
     }
 
     @Test

@@ -26,7 +26,7 @@ const HOUSEHOLD_SCOPED_ENTITY_TYPES = ['Household', 'Person', 'HouseholdNote', '
 const PLAIN_BUSINESS_KEY_ENTITY_TYPES = [
   'User', 'UserAuthority', 'UserLogin', 'ScannerFile', 'DistributionHouseholdList', 'Employee',
   'AuditLogQuery', 'HouseholdsAboveLimit', 'LockedHouseholds', 'HouseholdsOverview', 'HouseholdDuplicates', 'HouseholdMergePreview',
-  'HouseholdEmergencyList'
+  'HouseholdEmergencyList', 'GoodwillRecipientHistory', 'GoodwillPackageList'
 ];
 
 /** One day's entries, as the list renders them under a single heading. */

@@ -428,6 +428,15 @@ tafeladmin:
     retentionWarning: 30d
     maxDeletionsPerRun: 50
     cleanupCron: "0 30 6 * * *"
+  # Forgets who received a goodwill package ("Kulanzpaket") once its distribution was started longer
+  # than retentionTime ago: clears the recipient's name and birth date, keeps the package and its person
+  # counts for the statistics (GoodwillRecipientRetentionService). A plain bulk update, so a second
+  # instance running it at the same time finds nothing left to clear. Same Period syntax as above; a
+  # zero or negative period keeps every name. 06:45 is the next quiet slot after employeeDeletion.
+  goodwillDeletion:
+    enabled: true
+    retentionTime: 1y
+    cleanupCron: "0 45 6 * * *"
   # Watches the config files this application was started with - in production the operator-managed
   # /app/config/config.yml bind-mounted into the container - and re-binds tafeladmin.* whenever one
   # of them changes, so a setting can be flipped without restarting the container. See

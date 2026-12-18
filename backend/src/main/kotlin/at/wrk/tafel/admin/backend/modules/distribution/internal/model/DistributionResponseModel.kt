@@ -1,7 +1,14 @@
 package at.wrk.tafel.admin.backend.modules.distribution.internal.model
 
 import at.wrk.tafel.admin.backend.common.ExcludeFromTestCoverage
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.NotNull
+import jakarta.validation.constraints.PastOrPresent
 import jakarta.validation.constraints.Positive
+import jakarta.validation.constraints.PositiveOrZero
+import jakarta.validation.constraints.Size
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 @ExcludeFromTestCoverage
@@ -34,6 +41,93 @@ data class AssignHouseholdRequest(
     val ticketNumber: Int,
 )
 
+/**
+ * A goodwill package ("Kulanzpaket") - a ticket for persons who are not a registered household. The
+ * recipient's name and birth date are recorded so a later check-in can tell whether they
+ * already got one.
+ */
+@ExcludeFromTestCoverage
+data class GoodwillTicketRequest(
+    @field:Positive
+    val ticketNumber: Int,
+    @field:Positive
+    @field:Max(99)
+    val personCount: Int,
+    @field:PositiveOrZero
+    @field:Max(99)
+    val infantCount: Int,
+    @field:NotBlank
+    @field:Size(max = 100)
+    val firstname: String,
+    @field:NotBlank
+    @field:Size(max = 100)
+    val lastname: String,
+    @field:NotNull
+    @field:PastOrPresent
+    val birthDate: LocalDate?,
+)
+
+/** Who to look up earlier goodwill packages for - sent as a body so the name stays out of URLs and access logs. */
+@ExcludeFromTestCoverage
+data class GoodwillRecipientSearchRequest(
+    @field:NotBlank
+    @field:Size(max = 100)
+    val firstname: String,
+    @field:NotBlank
+    @field:Size(max = 100)
+    val lastname: String,
+    @field:NotNull
+    @field:PastOrPresent
+    val birthDate: LocalDate?,
+)
+
+@ExcludeFromTestCoverage
+data class GoodwillRecipientHistoryResponse(
+    /** Newest first. */
+    val items: List<GoodwillPackageItem>,
+    /** Registered persons who may be the same person - they should get a normal check-in instead. */
+    val customers: List<GoodwillCustomerMatchItem> = emptyList(),
+)
+
+/** A registered person who may be the recipient of a goodwill package. */
+@ExcludeFromTestCoverage
+data class GoodwillCustomerMatchItem(
+    /** The customer number (business household number) to check in with. */
+    val customerId: Long,
+    val firstname: String?,
+    val lastname: String?,
+    val birthDate: LocalDate?,
+    /** Whether the person is the household's main person, rather than a further member of it. */
+    val mainPerson: Boolean,
+    val validUntil: LocalDate,
+    val locked: Boolean,
+    val match: GoodwillPackageMatch,
+)
+
+@ExcludeFromTestCoverage
+data class GoodwillPackageItem(
+    /** The day the distribution was started. */
+    val distributionDate: LocalDate,
+    val ticketNumber: Int,
+    val firstname: String?,
+    val lastname: String?,
+    val birthDate: LocalDate?,
+    val personCount: Int,
+    /** How it matched - see `DistributionHouseholdRepository.findGoodwillPackagesOfRecipient`. */
+    val match: GoodwillPackageMatch,
+)
+
+enum class GoodwillPackageMatch {
+    /** Same name and birth date. */
+    SAME,
+
+    /** Same birth date, similar name - a typo, another spelling, or first and last name swapped. */
+    SIMILAR_NAME,
+
+    /** Same name, another birth date - perhaps a typo in the date. */
+    OTHER_BIRTH_DATE,
+}
+
 @ExcludeFromTestCoverage
 data class TicketNumberResponse(
     val ticketNumber: Int?,
@@ -42,7 +136,9 @@ data class TicketNumberResponse(
 @ExcludeFromTestCoverage
 data class TicketHouseholdResponse(
     val ticketNumber: Int,
-    val householdId: Long,
+    /** `null` for a goodwill package ("Kulanzpaket"), which belongs to no household. */
+    val householdId: Long?,
+    val goodwill: Boolean = false,
 )
 
 @ExcludeFromTestCoverage
@@ -65,3 +161,26 @@ data class DistributionCloseResponse(
     fun isInvalid(): Boolean = errors.isNotEmpty() || warnings.isNotEmpty()
     fun hasOnlyWarnings(): Boolean = errors.isEmpty() && warnings.isNotEmpty()
 }
+
+/** The "Kulanzpakete" list: an optional name to search for, and the page. */
+@ExcludeFromTestCoverage
+data class GoodwillPackageSearchRequest(
+    @field:Size(max = 200)
+    val searchInput: String? = null,
+    val page: Int? = null,
+    val pageSize: Int? = null,
+)
+
+/** One goodwill package in the "Kulanzpakete" list. */
+@ExcludeFromTestCoverage
+data class GoodwillPackageListItem(
+    /** The day the distribution was started. */
+    val distributionDate: LocalDate,
+    val ticketNumber: Int,
+    /** `null` once the retention job cleared the recipient - likewise [lastname] and [birthDate]. */
+    val firstname: String?,
+    val lastname: String?,
+    val birthDate: LocalDate?,
+    val personCount: Int,
+    val infantCount: Int,
+)

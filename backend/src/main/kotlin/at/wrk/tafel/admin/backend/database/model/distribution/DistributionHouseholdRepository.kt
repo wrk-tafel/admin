@@ -1,10 +1,14 @@
 package at.wrk.tafel.admin.backend.database.model.distribution
 
 import at.wrk.tafel.admin.backend.database.model.household.HouseholdEntity
+import org.springframework.data.domain.Page
+import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
+import java.time.LocalDate
+import java.time.LocalDateTime
 
 interface DistributionHouseholdRepository : JpaRepository<DistributionHouseholdEntity, Long> {
 
@@ -46,6 +50,19 @@ interface DistributionHouseholdRepository : JpaRepository<DistributionHouseholdE
     fun countAdditionalPersons(@Param("distributionId") distributionId: Long): Long
 
     /**
+     * The persons of the distribution's goodwill packages beyond one per package - the counterpart of
+     * [countAdditionalPersons] for tickets without a household, so "one per ticket plus these" stays the
+     * person count.
+     */
+    @Query(
+        """
+            select coalesce(sum(dh.goodwillPersonCount - 1), 0) from DistributionHousehold dh
+            where dh.distribution.id = :distributionId and dh.goodwill = true
+        """,
+    )
+    fun countGoodwillAdditionalPersons(@Param("distributionId") distributionId: Long): Long
+
+    /**
      * @param householdEntityIds `households.id` (entity primary keys) - never the business
      * `householdId`. Used by `HouseholdMergeService` to gather every distribution-attendance row of
      * the target and its merge sources in one query, so same-distribution collisions (see
@@ -83,4 +100,103 @@ interface DistributionHouseholdRepository : JpaRepository<DistributionHouseholdE
     @Modifying
     @Query("delete from DistributionHousehold dh where dh.id = :id and dh.processed = false")
     fun deleteUnprocessed(@Param("id") id: Long): Int
+
+    /**
+     * Earlier goodwill packages of one recipient, newest first - check-in asks before handing out
+     * another one. A package matches when, on `household_duplicate_name_key` (first and last name,
+     * lower-cased, words sorted - the key the household duplicate check uses):
+     * - the birth date is the same and the name is similar - same `soundex`, Levenshtein distance
+     *   below 4, the "same person" rule of `HouseholdDuplicationService` - which catches a typo or a
+     *   different spelling of the name, or first and last name swapped; or
+     * - the name key is the same and the birth date differs - which catches a typo in the date.
+     * [GoodwillPackageMatchRow.exactName]/[GoodwillPackageMatchRow.sameBirthDate] say which one it
+     * was. Only rows whose name the retention job hasn't cleared yet can match. Native, since
+     * `soundex`/`levenshtein` have no JPQL equivalent; every parameter is cast, see
+     * `HouseholdDuplicationService` for why.
+     */
+    @Query(
+        value = """
+            select d.started_at as distributionStartedAt, dh.ticket_number as ticketNumber,
+                   dh.goodwill_firstname as firstname, dh.goodwill_lastname as lastname,
+                   dh.goodwill_birth_date as birthDate, dh.goodwill_person_count as personCount,
+                   household_duplicate_name_key(dh.goodwill_firstname, dh.goodwill_lastname)
+                       = household_duplicate_name_key(cast(:firstname as text), cast(:lastname as text)) as exactName,
+                   dh.goodwill_birth_date = cast(:birthDate as date) as sameBirthDate
+            from distributions_households dh
+                     join distributions d on d.id = dh.distribution_id
+            where dh.goodwill = true
+              and dh.goodwill_lastname is not null
+              and (
+                  (dh.goodwill_birth_date = cast(:birthDate as date)
+                      and soundex(household_duplicate_name_key(dh.goodwill_firstname, dh.goodwill_lastname))
+                          = soundex(household_duplicate_name_key(cast(:firstname as text), cast(:lastname as text)))
+                      and levenshtein(
+                              household_duplicate_name_key(dh.goodwill_firstname, dh.goodwill_lastname),
+                              household_duplicate_name_key(cast(:firstname as text), cast(:lastname as text))
+                          ) < 4)
+                  or household_duplicate_name_key(dh.goodwill_firstname, dh.goodwill_lastname)
+                      = household_duplicate_name_key(cast(:firstname as text), cast(:lastname as text))
+              )
+            order by d.started_at desc, dh.ticket_number desc
+        """,
+        nativeQuery = true,
+    )
+    fun findGoodwillPackagesOfRecipient(
+        @Param("firstname") firstname: String,
+        @Param("lastname") lastname: String,
+        @Param("birthDate") birthDate: LocalDate,
+    ): List<GoodwillPackageMatchRow>
+
+    /**
+     * Every goodwill package, newest distribution first - the "Kulanzpakete" list under
+     * "Auswertungen". [searchInput] narrows it to packages whose recipient's name contains it, both
+     * sides folded by `fold_search_text` like every other search (ADR-0071); `null` lists them all,
+     * including the ones whose name the retention job has cleared already.
+     */
+    @Query(
+        value = LIST_GOODWILL_PACKAGES_SELECT + LIST_GOODWILL_PACKAGES_WHERE +
+            " order by d.started_at desc, dh.ticket_number asc",
+        countQuery = "select count(*) from distributions_households dh join distributions d on d.id = dh.distribution_id " +
+            LIST_GOODWILL_PACKAGES_WHERE,
+        nativeQuery = true,
+    )
+    fun findGoodwillPackages(@Param("searchInput") searchInput: String?, pageable: Pageable): Page<GoodwillPackageListRow>
+
+    /**
+     * Forgets who received the goodwill packages of every distribution started before [cutoff] -
+     * the packages themselves stay, with their person counts, for the statistics. Returns how many
+     * were cleared. See `GoodwillRecipientRetentionService`.
+     */
+    @Modifying
+    @Query(
+        value = """
+            update distributions_households dh
+            set goodwill_firstname = null, goodwill_lastname = null, goodwill_birth_date = null
+            from distributions d
+            where d.id = dh.distribution_id
+              and dh.goodwill = true
+              and d.started_at < :cutoff
+              and (dh.goodwill_firstname is not null or dh.goodwill_lastname is not null or dh.goodwill_birth_date is not null)
+        """,
+        nativeQuery = true,
+    )
+    fun clearGoodwillRecipientsOfDistributionsStartedBefore(@Param("cutoff") cutoff: LocalDateTime): Int
+
+    companion object {
+        const val LIST_GOODWILL_PACKAGES_SELECT = """
+            select d.started_at as distributionStartedAt, dh.ticket_number as ticketNumber,
+                   dh.goodwill_firstname as firstname, dh.goodwill_lastname as lastname,
+                   dh.goodwill_birth_date as birthDate, dh.goodwill_person_count as personCount,
+                   dh.goodwill_infant_count as infantCount
+            from distributions_households dh
+                     join distributions d on d.id = dh.distribution_id
+        """
+
+        const val LIST_GOODWILL_PACKAGES_WHERE = """
+            where dh.goodwill = true
+              and (cast(:searchInput as text) is null
+                  or fold_search_text(concat(dh.goodwill_firstname, ' ', dh.goodwill_lastname))
+                      like '%' || fold_search_text(cast(:searchInput as text)) || '%')
+        """
+    }
 }

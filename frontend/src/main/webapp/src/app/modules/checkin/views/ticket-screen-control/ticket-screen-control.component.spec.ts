@@ -122,6 +122,37 @@ describe('TicketScreenControlComponent', () => {
     expect(component.currentTicket()).toEqual(response);
   });
 
+  it('labels a goodwill package instead of a household', async () => {
+    const response: TicketScreenTicketResponse = {
+      ticketNumber: 5, householdId: null, pendingCostContribution: null, goodwill: true, goodwillPersonCount: 3
+    };
+    distributionTicketScreenApiService.getCurrentTicket.mockReturnValue(of(response));
+
+    const fixture = TestBed.createComponent(TicketScreenControlComponent);
+    await fixture.whenStable();
+
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelector('[testid="current-ticket-goodwill"]')?.textContent?.trim()).toBe('Kulanzpaket (3 Personen)');
+    expect(element.querySelector('[testid="current-ticket-household"]')).toBeNull();
+  });
+
+  it('offers a goodwill package only "Weiter", since it owes no cost contribution', async () => {
+    const response: TicketScreenTicketResponse = {
+      ticketNumber: 5, householdId: null, pendingCostContribution: null, goodwill: true, goodwillPersonCount: 1
+    };
+    distributionTicketScreenApiService.getCurrentTicket.mockReturnValue(of(response));
+
+    const fixture = TestBed.createComponent(TicketScreenControlComponent);
+    await fixture.whenStable();
+
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelector('[testid="goodwill-next-button"]')).not.toBeNull();
+    expect(element.querySelector('[testid="costcontribution-paid-yes-button"]')).toBeNull();
+    expect(element.querySelector('[testid="costcontribution-paid-no-button"]')).toBeNull();
+    expect(element.querySelector('[testid="costcontribution-paid-partial-button"]')).toBeNull();
+    expect(element.querySelector('[testid="keyboard-shortcut-legend"]')?.textContent?.trim()).toBe('Tastenkürzel: Enter = weiter');
+  });
+
   it('openScreenInNewTab', () => {
     const fixture = TestBed.createComponent(TicketScreenControlComponent);
     const component = fixture.componentInstance;
@@ -560,6 +591,22 @@ describe('TicketScreenControlComponent', () => {
       component.handleKeyboardShortcut(keydown('t'));
 
       expect(matDialog.open).toHaveBeenCalledWith(PartialCostContributionDialogComponent);
+    });
+
+    it('"n" and "t" do nothing for a goodwill package', () => {
+      const matDialog = TestBed.inject(MatDialog) as MockedObject<MatDialog>;
+      const fixture = TestBed.createComponent(TicketScreenControlComponent);
+      const component = fixture.componentInstance;
+      component.currentDistribution = signal({id: 1, startedAt: '', endedAt: null} as any);
+      component.currentTicket.set({
+        ticketNumber: 5, householdId: null, pendingCostContribution: null, goodwill: true, goodwillPersonCount: 1
+      });
+
+      component.handleKeyboardShortcut(keydown('n'));
+      component.handleKeyboardShortcut(keydown('t'));
+
+      expect(distributionTicketScreenApiService.showNextTicket).not.toHaveBeenCalled();
+      expect(matDialog.open).not.toHaveBeenCalled();
     });
 
     it('is ignored while a form field has focus, so typing is not hijacked', () => {

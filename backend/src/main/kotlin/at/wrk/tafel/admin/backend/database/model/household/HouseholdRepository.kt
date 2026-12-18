@@ -164,4 +164,39 @@ interface HouseholdRepository :
         @Param("exemptLockReason") exemptLockReason: HouseholdLockReason,
         pageable: Pageable,
     ): List<HouseholdEntity>
+
+    /**
+     * Registered persons - main or additional, of any household - who may be the recipient of a
+     * goodwill package ("Kulanzpaket"): check-in shows them so someone who already is a customer
+     * gets a normal check-in instead. Same rule as the goodwill history
+     * (`DistributionHouseholdRepository.findGoodwillPackagesOfRecipient`) and as the "same person"
+     * branch of `HouseholdDuplicationService`: the birth date is the same and `duplicate_name_key`
+     * is similar (same `soundex`, Levenshtein distance below 4), or the name key is the same and the
+     * birth date differs. Every parameter is cast, see `HouseholdDuplicationService` for why.
+     */
+    @Query(
+        value = """
+            select h.household_id as householdId, p.firstname as firstname, p.lastname as lastname,
+                   p.birth_date as birthDate, p.is_main_person as mainPerson,
+                   h.valid_until as validUntil, h.locked as locked,
+                   p.duplicate_name_key = household_duplicate_name_key(cast(:firstname as text), cast(:lastname as text)) as exactName,
+                   p.birth_date = cast(:birthDate as date) as sameBirthDate
+            from persons p
+                     join households h on h.id = p.household_id
+            where (p.birth_date = cast(:birthDate as date)
+                      and soundex(p.duplicate_name_key)
+                          = soundex(household_duplicate_name_key(cast(:firstname as text), cast(:lastname as text)))
+                      and levenshtein(p.duplicate_name_key,
+                                      household_duplicate_name_key(cast(:firstname as text), cast(:lastname as text))) < 4)
+               or p.duplicate_name_key = household_duplicate_name_key(cast(:firstname as text), cast(:lastname as text))
+            order by h.household_id
+            limit 20
+        """,
+        nativeQuery = true,
+    )
+    fun findPersonsMatchingGoodwillRecipient(
+        @Param("firstname") firstname: String,
+        @Param("lastname") lastname: String,
+        @Param("birthDate") birthDate: LocalDate,
+    ): List<GoodwillCustomerMatchRow>
 }

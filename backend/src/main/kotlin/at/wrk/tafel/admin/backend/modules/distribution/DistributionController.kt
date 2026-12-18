@@ -1,5 +1,6 @@
 package at.wrk.tafel.admin.backend.modules.distribution
 
+import at.wrk.tafel.admin.backend.common.api.PagedResponse
 import at.wrk.tafel.admin.backend.common.api.TafelActiveDistributionRequired
 import at.wrk.tafel.admin.backend.common.http.ContentDispositionUtil
 import at.wrk.tafel.admin.backend.database.common.sseoutbox.SseOutboxService
@@ -7,6 +8,7 @@ import at.wrk.tafel.admin.backend.modules.distribution.internal.DistributionServ
 import at.wrk.tafel.admin.backend.modules.distribution.internal.model.*
 import jakarta.validation.Valid
 import org.springframework.core.io.InputStreamResource
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
@@ -102,6 +104,66 @@ class DistributionController(
             assignHouseholdRequest.ticketNumber,
         )
 
+        return ResponseEntity.noContent().build()
+    }
+
+    @PostMapping("/goodwill-tickets")
+    @PreAuthorize("hasAuthority('CHECKIN')")
+    @TafelActiveDistributionRequired
+    fun assignGoodwillTicket(
+        @Valid @RequestBody goodwillTicketRequest: GoodwillTicketRequest,
+    ): ResponseEntity<Unit> {
+        service.assignGoodwillTicket(
+            ticketNumber = goodwillTicketRequest.ticketNumber,
+            personCount = goodwillTicketRequest.personCount,
+            infantCount = goodwillTicketRequest.infantCount,
+            recipient = GoodwillRecipient(
+                firstname = goodwillTicketRequest.firstname,
+                lastname = goodwillTicketRequest.lastname,
+                birthDate = goodwillTicketRequest.birthDate!!,
+            ),
+        )
+
+        return ResponseEntity.status(HttpStatus.CREATED).build()
+    }
+
+    /**
+     * The "Kulanzpakete" list under "Auswertungen" - a search, so the term travels in the body (ADR-0057).
+     * Not tied to a running distribution: it spans every one.
+     */
+    @PostMapping("/goodwill-tickets/search")
+    @PreAuthorize("hasAuthority('CHECKIN')")
+    fun searchGoodwillPackages(
+        @Valid @RequestBody searchRequest: GoodwillPackageSearchRequest,
+    ): PagedResponse<GoodwillPackageListItem> = service.searchGoodwillPackages(
+        searchInput = searchRequest.searchInput,
+        page = searchRequest.page,
+        pageSize = searchRequest.pageSize,
+    )
+
+    /**
+     * Earlier goodwill packages of one person - asked by check-in before handing out another one. A
+     * POST only so the name travels in the body rather than the URL (and so the access log).
+     */
+    @PostMapping("/goodwill-tickets/recipient-history")
+    @PreAuthorize("hasAuthority('CHECKIN')")
+    fun getGoodwillRecipientHistory(
+        @Valid @RequestBody searchRequest: GoodwillRecipientSearchRequest,
+    ): GoodwillRecipientHistoryResponse = service.getGoodwillRecipientHistory(
+        GoodwillRecipient(
+            firstname = searchRequest.firstname,
+            lastname = searchRequest.lastname,
+            birthDate = searchRequest.birthDate!!,
+        ),
+    )
+
+    @DeleteMapping("/goodwill-tickets/{ticketNumber}")
+    @PreAuthorize("hasAuthority('CHECKIN')")
+    @TafelActiveDistributionRequired
+    fun deleteGoodwillTicket(
+        @PathVariable ticketNumber: Int,
+    ): ResponseEntity<Unit> {
+        service.deleteGoodwillTicket(ticketNumber)
         return ResponseEntity.noContent().build()
     }
 
