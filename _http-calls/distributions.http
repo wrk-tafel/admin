@@ -53,6 +53,9 @@ Content-Type: application/json
   "birthDate": "1990-05-01"
 }
 
+### Privacy notice (Art. 13 GDPR) to hand out with a goodwill package
+GET {{baseApiPath}}/distributions/goodwill-tickets/privacy-notice
+
 ### Take back a goodwill package that hasn't been called yet
 DELETE {{baseApiPath}}/distributions/goodwill-tickets/101
 

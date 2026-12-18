@@ -105,6 +105,14 @@ describe('DistributionApiService', () => {
     expect(req.request.body).toEqual({searchInput: 'Muster', page: 2, pageSize: 25});
   });
 
+  it('generate goodwill privacy notice', () => {
+    apiService.generateGoodwillPrivacyNotice().subscribe();
+
+    const req = httpMock.expectOne({method: 'GET', url: '/distributions/goodwill-tickets/privacy-notice'});
+    req.flush(null);
+    httpMock.verify();
+  });
+
   it('delete goodwill ticket', () => {
     apiService.deleteGoodwillTicket(7).subscribe();
 

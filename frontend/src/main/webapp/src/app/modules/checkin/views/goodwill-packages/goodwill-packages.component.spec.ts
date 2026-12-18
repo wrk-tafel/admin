@@ -1,12 +1,15 @@
 import type {MockedObject} from 'vitest';
 import {TestBed} from '@angular/core/testing';
+import {HttpHeaders, HttpResponse} from '@angular/common/http';
 import {of, throwError} from 'rxjs';
 import {GOODWILL_SEARCH_DEBOUNCE_MS, GoodwillPackagesComponent} from './goodwill-packages.component';
 import {DistributionApiService, GoodwillPackageListItem} from '../../../../api/distribution-api.service';
+import {FileHelperService} from '../../../../common/util/file-helper.service';
 import {PagedResponse} from '../../../../common/api/paged-response';
 
 describe('GoodwillPackagesComponent', () => {
   let distributionApiService: MockedObject<DistributionApiService>;
+  let fileHelperService: MockedObject<FileHelperService>;
 
   const named: GoodwillPackageListItem = {
     distributionDate: '2026-12-10', ticketNumber: 4, firstname: 'Max', lastname: 'Muster', birthDate: '1990-05-01',
@@ -22,11 +25,16 @@ describe('GoodwillPackagesComponent', () => {
 
   beforeEach(() => {
     distributionApiService = {
-      searchGoodwillPackages: vi.fn().mockName('DistributionApiService.searchGoodwillPackages').mockReturnValue(of(page([named, cleared])))
+      searchGoodwillPackages: vi.fn().mockName('DistributionApiService.searchGoodwillPackages').mockReturnValue(of(page([named, cleared]))),
+      generateGoodwillPrivacyNotice: vi.fn().mockName('DistributionApiService.generateGoodwillPrivacyNotice')
     } as any;
+    fileHelperService = {downloadFile: vi.fn().mockName('FileHelperService.downloadFile')} as any;
 
     TestBed.configureTestingModule({
-      providers: [{provide: DistributionApiService, useValue: distributionApiService}]
+      providers: [
+        {provide: DistributionApiService, useValue: distributionApiService},
+        {provide: FileHelperService, useValue: fileHelperService}
+      ]
     }).compileComponents();
   });
 
@@ -87,6 +95,31 @@ describe('GoodwillPackagesComponent', () => {
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).querySelector('[testid="goodwill-error"]')).not.toBeNull();
+  });
+
+  it('downloads the privacy notice', async () => {
+    const response = new HttpResponse({
+      headers: new HttpHeaders({'Content-Disposition': 'inline; filename=datenschutzerklaerung-kulanzpaket.pdf'}),
+      body: new Blob()
+    });
+    distributionApiService.generateGoodwillPrivacyNotice.mockReturnValue(of(response));
+    const fixture = TestBed.createComponent(GoodwillPackagesComponent);
+    await fixture.whenStable();
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[testid="downloadGoodwillPrivacyNoticeButton"]')!.click();
+
+    expect(fileHelperService.downloadFile).toHaveBeenCalledWith('datenschutzerklaerung-kulanzpaket.pdf', response.body);
+    expect(fixture.componentInstance.downloadingPrivacyNotice()).toBe(false);
+  });
+
+  it('can be tried again after the privacy notice failed to download', () => {
+    distributionApiService.generateGoodwillPrivacyNotice.mockReturnValue(throwError(() => new Error('API Error')));
+    const component = TestBed.createComponent(GoodwillPackagesComponent).componentInstance;
+
+    component.downloadPrivacyNotice();
+
+    expect(fileHelperService.downloadFile).not.toHaveBeenCalled();
+    expect(component.downloadingPrivacyNotice()).toBe(false);
   });
 
   it('a new page size starts over at page 1', async () => {

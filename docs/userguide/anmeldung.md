@@ -36,6 +36,8 @@ Nach denselben Regeln wird auch unter den registrierten Kunden gesucht – über
 
 ![Kulanzpaket – Person ist möglicherweise bereits Kunde](images/anmeldung-kulanzpaket-kunde.jpg)
 
+Bitte jeder Person, die ein Kulanzpaket bekommt, das Blatt **Datenschutzerklärung (Kulanzpaket)** mitgeben. Es erklärt, welche Daten gespeichert werden, wofür und wie lange; unterschreiben muss sie nichts. Am besten vor der Ausgabe einige Blätter ausdrucken, siehe [Kulanzpakete-Liste](#kulanzpakete-liste).
+
 Der Name erscheint weder auf der Kundenliste noch am Ticket-Monitor. Nach einem Jahr (gerechnet ab dem Tag der Ausgabe) werden Name und Geburtsdatum automatisch gelöscht; das Paket selbst bleibt mit seiner Personenanzahl für die Statistik erhalten. Mit **Ausgeben** wird das Ticket vergeben; es erscheint als "Zuletzt angenommen: Kulanzpaket → Ticket …" und kann wie ein normaler Check-in über **Rückgängig** wieder zurückgenommen werden, solange es noch nicht aufgerufen wurde.
 
 ![Kulanzpaket ausgeben](images/anmeldung-kulanzpaket.jpg)
@@ -55,6 +57,8 @@ Ein Kulanzpaket verhält sich danach wie jedes andere Ticket, mit diesen Untersc
 ### Kulanzpakete-Liste
 
 Unter **Kunden → Auswertungen → Kulanzpakete** werden alle ausgegebenen Kulanzpakete aufgelistet, die neueste Ausgabe zuerst – mit Datum der Ausgabe, Ticket-Nummer, Name, Geburtsdatum und Personenanzahl (samt Kleinkindern unter 3 Jahren). Über das Feld **Name suchen** lässt sich die Liste auf einen Namen eingrenzen; Groß-/Kleinschreibung, Umlaute und "ß"/"ss" spielen dabei keine Rolle. Die Seite steht allen Benutzern mit der Berechtigung für die Kunden-Annahme zur Verfügung.
+
+Die Schaltfläche **Datenschutzerklärung (Kulanzpaket)** neben der Überschrift erstellt das Informationsblatt als PDF-Datei zum Ausdrucken. Es enthält keine Personendaten und ist für alle gleich; eine laufende Ausgabe ist dafür nicht nötig.
 
 ![Kulanzpakete-Liste](images/anmeldung-kulanzpakete-liste.jpg)
 

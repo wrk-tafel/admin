@@ -2,6 +2,8 @@ import {Component, computed, inject, linkedSignal, signal} from '@angular/core';
 import {DatePipe} from '@angular/common';
 import {FormsModule} from '@angular/forms';
 import {rxResource} from '@angular/core/rxjs-interop';
+import {HttpResponse} from '@angular/common/http';
+import {MatButtonModule} from '@angular/material/button';
 import {MatCardModule} from '@angular/material/card';
 import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatInputModule} from '@angular/material/input';
@@ -9,6 +11,9 @@ import {MatPaginatorModule, PageEvent} from '@angular/material/paginator';
 import {MatTableModule} from '@angular/material/table';
 import {switchMap, timer} from 'rxjs';
 import {DistributionApiService, GoodwillPackageListItem} from '../../../../api/distribution-api.service';
+import {TafelInfoTooltipComponent} from '../../../../common/components/tafel-info-tooltip/tafel-info-tooltip.component';
+import {FileHelperService} from '../../../../common/util/file-helper.service';
+import {parseContentDispositionFilename} from '../../../../common/util/content-disposition.util';
 import {DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS, PagedResponse} from '../../../../common/api/paged-response';
 
 /** How long typing in the search field has to pause before the list is searched. */
@@ -22,10 +27,17 @@ export const GOODWILL_SEARCH_DEBOUNCE_MS = 400;
 @Component({
   selector: 'tafel-goodwill-packages',
   templateUrl: 'goodwill-packages.component.html',
-  imports: [DatePipe, FormsModule, MatCardModule, MatFormFieldModule, MatInputModule, MatPaginatorModule, MatTableModule]
+  imports: [
+    DatePipe, FormsModule, MatButtonModule, MatCardModule, MatFormFieldModule, MatInputModule, MatPaginatorModule,
+    MatTableModule, TafelInfoTooltipComponent
+  ]
 })
 export class GoodwillPackagesComponent {
   private readonly distributionApiService = inject(DistributionApiService);
+
+  private readonly fileHelperService = inject(FileHelperService);
+
+  readonly downloadingPrivacyNotice = signal(false);
 
   readonly searchInput = signal('');
   private readonly page = signal(1);
@@ -81,6 +93,21 @@ export class GoodwillPackagesComponent {
     } else {
       this.page.set(event.pageIndex + 1);
     }
+  }
+
+  /** The Art. 13 GDPR notice to hand out with a goodwill package - generic, so it can be printed ahead. */
+  downloadPrivacyNotice() {
+    this.downloadingPrivacyNotice.set(true);
+    this.distributionApiService.generateGoodwillPrivacyNotice().subscribe({
+      next: (response) => this.processFileResponse(response),
+      error: () => this.downloadingPrivacyNotice.set(false),
+      complete: () => this.downloadingPrivacyNotice.set(false)
+    });
+  }
+
+  private processFileResponse(response: HttpResponse<Blob>) {
+    const filename = parseContentDispositionFilename(response.headers.get('content-disposition')!);
+    this.fileHelperService.downloadFile(filename, response.body!);
   }
 
   nameOf(item: GoodwillPackageListItem): string | null {
