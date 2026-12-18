@@ -448,7 +448,7 @@ since it lives outside the code you're editing. On every update or regeneration,
   heading's auto-generated slug elsewhere in the merged PDF and silently jump to the wrong place.
   Adding a new cross-file link or a new chapter requires adding/matching an anchor and extending the
   filename list in the `sed` rewrite rules in the `userguide-pdf` job of
-  `.github/workflows/release.yml`.
+  `.github/workflows/subflow_release.yml`.
 
 ## Changelog
 
@@ -460,7 +460,7 @@ user-visible effect (pure refactors, CI/build/test-only changes, internal chores
 
 **"CI/build/test-only" means the change has no effect on anything a user or administrator ever
 reads or sees — it is not a blanket exemption for anything that happens to live in a workflow
-file.** A change to `release.yml`'s `body:` template (release-notes wording/structure/language), a
+file.** A change to `subflow_release.yml`'s `body:` template (release-notes wording/structure/language), a
 PDF/mail template, an error message, or generated documentation is user-facing even though the
 diff sits in CI/template code, and needs its own `CHANGELOG.md` bullet just like a feature would.
 Before treating any change as changelog-exempt, ask specifically "does this alter text or behavior
@@ -471,12 +471,13 @@ touches `.github/workflows/`, `docs/`, or any template/resource file still needs
 one that touches application code.
 
 - Every bullet is one **single, unwrapped line** starting with `- ` — never wrap a long entry onto
-  a continuation line. `release.yml`'s extraction step matches lines by that exact prefix; a
+  a continuation line. `subflow_release.yml`'s extraction step matches lines by that exact prefix; a
   wrapped continuation line would silently be dropped from the generated release notes.
 - Versioned sections (`## [1.8.1] - 2026-08-21`, newest first) are the historical record for
   humans reading the file on GitHub. Nothing automated renames `## [Unreleased]` to the version
   that was actually released — that heading is cosmetic and kept accurate by hand. **Before adding
-  a bullet under `## [Unreleased]`, always check first whether it is stale**: run
+  a bullet under `## [Unreleased]`, always check first whether it is stale** (it usually is, since every merge to
+  `main` is released): run
   `gh release list --limit 5` (or check the GitHub Releases page/`git tag`) and compare against
   the existing `## [Unreleased]` bullets — if the most recent release's date is *after* those
   bullets were added (they already shipped), rename the heading to
@@ -484,7 +485,7 @@ one that touches application code.
   fresh `## [Unreleased]` above it with your new bullet. Do this check every time, even when the
   task at hand has nothing to do with releasing — an unrelated task is exactly when a stale
   `## [Unreleased]` from a prior release goes unnoticed.
-- `release.yml`'s `version` job extracts the delta for the GitHub release body itself, and does
+- `subflow_release.yml`'s `version` job extracts the delta for the GitHub release body itself, and does
   **not** rely on that heading: it diffs `CHANGELOG.md` between the previous release tag and the
   current commit and keeps only the added `- ` lines, so the extracted delta is correct even if
   `## [Unreleased]` hasn't been renamed yet, regardless of how many commits landed in between.
@@ -591,7 +592,7 @@ Commit subjects and PR titles **must** follow [Conventional Commits](https://www
 - full header (the whole subject line) is at most 200 characters
 - use `!` after type/scope (e.g. `feat!:`) for a breaking change, not a `BREAKING CHANGE:` footer
 
-This is not just style: `.github/workflows/release.yml`'s `version` job
+This is not just style: `.github/workflows/subflow_release.yml`'s `version` job
 (`paulhatch/semantic-version`) derives the next release's version (patch/minor/major) straight
 from these commit types since the last git tag — `feat`→minor, `!`/`BREAKING CHANGE:`→major,
 anything else (including `fix`/`perf`)→patch, which is that action's implicit default level.
@@ -602,7 +603,7 @@ a `commit-msg` hook (`.githooks/commit-msg`, active once `git config core.hooksP
 has been run in this clone), the `commitlint` CI job on every PR (lints individual commits), and
 the `pr-title-lint` CI job on every PR (lints the PR title itself — needed because this repo
 squash-merges with the PR title becoming the final commit, per `squash_merge_commit_title:
-PR_TITLE` in the repo settings, so the title is what `release.yml` actually sees, not the PR's
+PR_TITLE` in the repo settings, so the title is what the `version` job actually sees, not the PR's
 individual commits).
 
 When committing on this repo's behalf, write commit messages and PR titles in this format
@@ -706,8 +707,16 @@ Authentication: Basic HTTP auth at `POST /api/login` opens a login session - a r
 
 ## Special Considerations
 
-- **Prod Deploys Without Downtime**: `deploy-prod` in `.github/workflows/release.yml` runs whenever
-  a release reaches it - there is no deploy window. The server keeps two slots for the prod
+- **Every push to `main` is released to prod** (`release.yml`, ADR-0081) - there is no release branch and
+  no manual release step. Two parts with a concurrency group each: `verify` (`subflow_verify.yml`:
+  build, unit tests, e2e) is cancelled by a newer push, so of several merges only the last one is
+  released, with the others in it; `release` (`subflow_release.yml`: version, image, GitHub release,
+  deploys) runs one at a time and is never cancelled, and counts the version only once it has its turn.
+  Never move the version into `verify` or let a push cancel `release`: that is what keeps one version
+  number on one commit, built and deployed. The other jobs only report. To release a fix for a failed
+  run, push to `main` or re-run its failed jobs; re-running an older commit is refused.
+- **Prod Deploys Without Downtime**: `deploy-prod` in `.github/workflows/subflow_release.yml` runs with
+  every release - there is no deploy window. The server keeps two slots for the prod
   application: a deploy starts the new version in the free one, points nginx at it once
   `/actuator/health` reports `UP`, then stops the old one, which answers what it still has in
   progress (see Graceful Shutdown below). A version that never becomes healthy is removed and prod
@@ -721,9 +730,9 @@ Authentication: Basic HTTP auth at `POST /api/login` opens a login session - a r
 - **Workflow token permissions**: every workflow declares `permissions: contents: read` at the top,
   and a job that needs more lists exactly that. A reusable workflow's job can never hold more than
   the calling job grants, so a new permission in a `subflow_*.yml` needs adding to the job that
-  calls it in `pull_request.yml`, `main_push.yml` and `release.yml` as well. A missing grant fails
-  the whole run at startup, and only for the workflow that was triggered, so a pull request's
-  pipeline says nothing about the other two. Every checkout sets `persist-credentials: false`,
+  calls it in `pull_request.yml` and `release.yml` as well (for a job in `subflow_release.yml`, also to
+  the `release` job calling that). A missing grant fails the whole run at startup, and only for the
+  workflow that was triggered, so a pull request's pipeline says nothing about the release. Every checkout sets `persist-credentials: false`,
   which keeps the token out of reach of build scripts; a job that has to push would opt back in.
 - **The Server Pulls Its Deployments**: `subflow_deploy.yml` only moves the image tag named after the
   environment (`dev`/`test`/`prod`) to the version; the server checks the tags every minute and deploys
@@ -736,24 +745,24 @@ Authentication: Basic HTTP auth at `POST /api/login` opens a login session - a r
   without protection rules: **every deploy is automatic**, none waits for an approval, and there is
   no supported way to deploy a chosen build to a chosen environment by hand (re-running a run's
   deploy job redeploys that run's image, which covers "put this build back"). A pull request deploys
-  to dev, `main` to dev and test, `release` to dev, test and prod — so dev is last-writer-wins, and
+  to dev, `main` to dev, test and prod — so dev is last-writer-wins, and
   its resting state between pull requests is what `main` holds. Each deploy job carries its
   environment's `concurrency` group (`dev-environment`/`test-environment`/`prod-environment`), so two
   runs can't deploy the same environment at once. A new deploy target needs its environment created
   in the repository settings too; an `environment` naming one that doesn't exist is auto-created
   *without* protection rather than failing. See ADR-0043.
-- **Path-Aware Pipeline**: `pull_request.yml` and `main_push.yml` gate every job on what the change
+- **Path-Aware Pipeline**: `pull_request.yml` gates every job on what the change
   actually touches. `subflow_changes.yml` classifies the changed files into backend / frontend /
   docker image (a change under `.github/workflows/` counts as all three, since only running the
-  pipeline proves a pipeline change), and the callers skip the jobs that can say nothing about it.
+  pipeline proves a pipeline change), and the pipeline skips the jobs that can say nothing about it.
   So a docs-only change — or a PR title/description edit, which re-triggers the workflow with
   unchanged commits — runs nothing but `commitlint`/`pr-title-lint`, and a run showing build, test,
   e2e and deploy as *skipped* is the intended outcome, not a broken pipeline. The backend unit test
   is gated only on a pull request (ADR-0056): the Sonar analysis consumes its jacoco report, so
   every push to `main` runs it whatever changed, and only a pull request that cannot touch the
   backend skips it — which is why `subflow_sonar.yml` tolerates that report being missing.
-  `release.yml` is deliberately ungated —
-  every release produces a new version tag, image and userguide PDF regardless of what changed.
+  `release.yml` is deliberately ungated: every push to `main` gets a new version tag, image and userguide
+  PDF, and the diff of one push would miss the commits of a cancelled run before it.
   Two jobs are gated on *who* opened the pull request rather than on what it touched: `deploy-dev`
   and, with it, `build-push-image` are skipped for Renovate and Dependabot, since a pull-request
   image exists only to be deployed to dev. And `lighthouse` doesn't run on a pull request at all (ADR-0055).
@@ -776,7 +785,7 @@ Authentication: Basic HTTP auth at `POST /api/login` opens a login session - a r
   2. The `lighthouse` job's `pages` sweep enforces axe at score 1 against a real backend, so it
      does compute real accessible names — but only over what a route renders for the e2e fixtures
      on load: it never opens a dialog, never expands a panel, never switches a tab and never sees
-     a component no route in its matrix reaches. It also runs **only on `main` and on a release**,
+     a component no route in its matrix reaches. It also runs **only on `main`**,
      not on a pull request (ADR-0055), so it is the one layer here that reports after the merge
      rather than on the change itself.
   3. `cypress/support/accessibility.ts` runs axe inside the e2e suite (`cypress-axe`), at the
@@ -798,8 +807,8 @@ Authentication: Basic HTTP auth at `POST /api/login` opens a login session - a r
   the page's second level at an `h5`'s size. Screens behind the login have no page heading of their
   own; the shell renders the route title as the one `h1`.
 - **Page Performance Gate**: the `lighthouse` job (`subflow_lighthouse.yml`) runs Lighthouse CI over
-  the built frontend and **fails** when a threshold is crossed. It runs from `main_push.yml` (when
-  the frontend changed) and `release.yml` (ungated) — **not on a pull request**, so a red Lighthouse
+  the built frontend and **fails** when a threshold is crossed. It runs from `release.yml`, on
+  every push to `main` — **not on a pull request**, so a red Lighthouse
   run reports on something already merged; see
   [ADR-0055](docs/architecture/adr/0055-lighthouse-runs-after-the-merge-not-on-every-pull-request.md)
   for why, and what carries the accessibility load on a pull request instead. It is not a dependency
@@ -1000,10 +1009,8 @@ This repository includes custom skills for Claude Code in the `.claude/skills/` 
   then hands off to process-pr
 - **process-pr**: Reviews and fixes an already-open PR, then babysits CI/SonarCloud until green
 - **process-renovate**: Handles Renovate PRs
-- **release**: Release workflow
 
-You can invoke these using `/fix-e2e`, `/process-issue`, `/process-pr`, `/process-renovate`,
-`/release` in conversations.
+You can invoke these using `/fix-e2e`, `/process-issue`, `/process-pr`, `/process-renovate` in conversations.
 
 ## Common Tasks
 

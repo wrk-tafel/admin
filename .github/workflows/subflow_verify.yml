@@ -1,0 +1,29 @@
+name: Verify what is about to be released
+
+# Everything that has to pass before a commit on main is released: both artifacts build, all unit
+# tests and the e2e suite are green. One workflow rather than jobs in release.yml, because a
+# concurrency group covers a job there - and this whole part is what a newer push cancels, while a
+# release that has begun is left to finish (ADR-0081).
+
+on:
+  workflow_call:
+    secrets:
+      GRADLE_ENCRYPTION_KEY:
+        description: 'Encrypts the configuration-cache entries setup-gradle saves; optional, without it they are not saved'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/subflow_build.yml
+    secrets:
+      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+  test:
+    uses: ./.github/workflows/subflow_test.yml
+    secrets:
+      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+  e2e-test:
+    uses: ./.github/workflows/subflow_e2e_test.yml
+    needs: build

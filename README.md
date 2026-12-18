@@ -2,7 +2,7 @@
 
 Administration system for food banks (Tafel) to manage customer registrations, food distributions, logistics operations, and reporting. Built for Austrian food bank operations with German locale (de-DE) and Euro currency.
 
-[![CI](https://github.com/wrk-tafel/admin/actions/workflows/main_push.yml/badge.svg)](https://github.com/wrk-tafel/admin/actions/workflows/main_push.yml)
+[![Release](https://github.com/wrk-tafel/admin/actions/workflows/release.yml/badge.svg)](https://github.com/wrk-tafel/admin/actions/workflows/release.yml)
 
 ## Features
 
@@ -373,14 +373,18 @@ The project uses GitHub Actions with the following pipelines:
 | Workflow | Trigger | Actions |
 |---|---|---|
 | Pull Request | PR opened/updated | Build, test, E2E tests, Docker image (tagged with the PR head's short commit SHA), deploy to dev |
-| Main Push | Push to `main` | Build, test, E2E tests, Docker image (tagged with the short commit SHA), deploy to dev + test |
-| Release | Push to `release` | Build, test, E2E tests, Docker image (`<version>` + `latest`), user guide PDF, GitHub release, deploy to dev + test + prod |
+| Release | Push to `main` | Build, test, E2E tests, Docker image (`<version>` + `latest`), user guide PDF, GitHub release, deploy to dev + test + prod |
+
+Every merge to `main` is a release. When several follow each other, a newer one cancels the run that
+is still building and testing, and only the last one is released, with the others in it. A release that
+has begun finishes first, so every version number belongs to one commit that was built and deployed
+([ADR-0081](docs/architecture/adr/0081-every-push-to-main-is-released.md)).
 
 Each of those deploys is recorded against a GitHub environment (`dev`, `test`, `prod`), so the
 repository's **Deployments** page is the record of what runs where. Every deploy is automatic —
 nothing waits for an approval, and there is no way to deploy a chosen build to a chosen environment
-by hand. Dev is written by all three pipelines and is last-writer-wins: a pull request puts its own
-build there to be looked at, and the next merge to `main` puts the merged state back.
+by hand. Dev is written by both pipelines and is last-writer-wins: a pull request puts its own
+build there to be looked at, and the next release puts the merged state back.
 
 A deploy job does not connect to the server: it moves the image tag named after the environment
 (`dev`, `test`, `prod`), and the server deploys a moved tag within a minute. A green job therefore

@@ -1,257 +1,80 @@
 name: Release
 
-concurrency:
-  group: release
+# Trunk-based: every push to main is released to prod once it is verified (ADR-0081).
+#
+# When several pushes follow each other, a newer one cancels what is still being verified, so only the
+# last one is released - it contains the others. A release that has begun is never cancelled: the next
+# one waits for it, and of several waiting only the newest stays.
+#
+# Deliberately not gated on the changed files like pull_request.yml: the diff of one push says nothing
+# about the commits of a cancelled run before it, which this run releases too.
 
 on:
-  workflow_dispatch:
   push:
-    branches: [ 'release' ]
+    branches: [ "main" ]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  # Unlike pull_request.yml and main_push.yml this pipeline is deliberately not gated on the changed
-  # files: every release produces a new version tag, a new image carrying it and a fresh userguide
-  # PDF, no matter how small the change that triggered it was.
-  build:
-    uses: ./.github/workflows/subflow_build.yml
+  verify:
+    uses: ./.github/workflows/subflow_verify.yml
+    concurrency:
+      group: main-verify-${{ github.ref }}
+      cancel-in-progress: true
     secrets:
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-  test:
-    uses: ./.github/workflows/subflow_test.yml
+  release:
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
+    uses: ./.github/workflows/subflow_release.yml
+    needs: verify
+    # A run started by hand on another branch only verifies.
+    if: github.ref == 'refs/heads/main'
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    secrets:
+      githubToken: ${{ secrets.GITHUB_TOKEN }}
+  # The jobs below only report. Nothing waits for them: a finding or a crossed threshold is a signal to
+  # act on, not a reason to hold a release back, and neither is an outage of SonarCloud.
+  lint:
+    uses: ./.github/workflows/subflow_lint.yml
+    concurrency:
+      group: main-lint-${{ github.ref }}
+      cancel-in-progress: true
     secrets:
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-  version:
-    runs-on: ubuntu-26.04
-    outputs:
-      version: ${{ steps.version.outputs.version }}
-      changelog: ${{ steps.changelog.outputs.changelog }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Determine next version from Conventional Commits since the last tag
-        id: version
-        uses: paulhatch/semantic-version@5ae1354e589c5a67345fb2c6e65b025ff676d7c7 # v6.0.7
-        with:
-          tag_prefix: ""
-      # CHANGELOG.md is maintained by hand, one bullet per user-facing change, always added under
-      # "## [Unreleased]" (see CLAUDE.md's "Changelog" section). This step never parses that
-      # heading - it diffs CHANGELOG.md against the previous release tag and keeps only added
-      # bullet lines, so the extracted delta is correct even if "## [Unreleased]" hasn't been
-      # renamed to a version yet, and unaffected by how many commits landed in between.
-      - name: Extract changelog entries added since the last release
-        id: changelog
-        run: |
-          previous_tag=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
-          if [ -z "$previous_tag" ]; then
-            entries="_Erstes Release._"
-          else
-            entries=$(git diff "${previous_tag}"...HEAD -- CHANGELOG.md | grep -E '^\+- ' | sed 's/^\+//' || true)
-            if [ -z "$entries" ]; then
-              entries="_Keine dokumentierten Änderungen für dieses Release._"
-            fi
-          fi
-          {
-            echo "changelog<<CHANGELOG_EOF"
-            echo "$entries"
-            echo "CHANGELOG_EOF"
-          } >> "$GITHUB_OUTPUT"
+  codeql:
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/subflow_codeql.yml
+    concurrency:
+      group: main-codeql-${{ github.ref }}
+      cancel-in-progress: true
+    secrets:
+      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
   sonar:
+    # Needs the coverage reports the tests upload.
     permissions:
       contents: read
       pull-requests: read
     uses: ./.github/workflows/subflow_sonar.yml
-    needs: test
+    needs: verify
+    concurrency:
+      group: main-sonar-${{ github.ref }}
+      cancel-in-progress: true
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-  lint:
-    uses: ./.github/workflows/subflow_lint.yml
-    secrets:
-      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-  e2e-test:
-    uses: ./.github/workflows/subflow_e2e_test.yml
-    needs: build
   lighthouse:
-    # Ungated like every other job here: a release rates the frontend it is about to ship, whatever
-    # changed since the last one. Not a dependency of the release or the deploys - a page-performance
-    # threshold is a signal to act on, not a reason to hold a release back.
+    # Rates the built frontend. Not on a pull request, see ADR-0055.
     uses: ./.github/workflows/subflow_lighthouse.yml
-    needs: build
-  build-push-image:
-    permissions:
-      contents: read
-      packages: write
-    uses: ./.github/workflows/subflow_docker_image.yml
-    needs: [build, test, e2e-test, version]
-    with:
-      imageTags: |
-        latest
-        ${{ needs.version.outputs.version }}
-      version: ${{ needs.version.outputs.version }}
-    secrets:
-      githubToken: ${{ secrets.GITHUB_TOKEN }}
-  scan-image:
-    # Deliberately not a dependency of the release or the deploy jobs - the image being scanned is
-    # already built and pushed, and a vulnerability report is a signal to act on rather than a reason
-    # to hold a release back. It therefore runs alongside them, not in front of them.
-    permissions:
-      contents: read
-      packages: read
-      security-events: write
-    uses: ./.github/workflows/subflow_image_scan.yml
-    needs: build-push-image
-    with:
-      imageRef: ${{ needs.build-push-image.outputs.imageRef }}
-    secrets:
-      githubToken: ${{ secrets.GITHUB_TOKEN }}
-  userguide-pdf:
-    runs-on: ubuntu-26.04
-    needs: version
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: 'frontend/src/main/webapp/.nvmrc'
-          cache: 'npm'
-          cache-dependency-path: 'docs/userguide/package-lock.json'
-      # Installs from docs/userguide/package-lock.json (pinned version + integrity hashes) rather
-      # than `npx <pkg>@version`, which resolves and installs on demand at run time - flagged by
-      # SonarCloud (githubactions:S6505) as an on-demand-install / supply-chain risk.
-      # --ignore-scripts additionally blocks lifecycle scripts from any (transitive) dependency -
-      # otherwise flagged separately by SonarCloud/CodeQL. This also skips puppeteer's own
-      # postinstall Chromium download, so the render step below points it at the runner's
-      # preinstalled Google Chrome instead.
-      - run: npm ci --ignore-scripts
-        working-directory: docs/userguide
-      - name: Combine userguide chapters into one markdown file
-        run: |
-          cd docs/userguide
-          cp README.md combined.md
-          for chapter in anmeldung kunden logistik benutzer einstellungen zugriffsprotokoll datenauskunft statistiken; do
-            cat "$chapter.md" >> combined.md
-          done
-          # The chapters link to each other as separate files (e.g. "[Kunden](kunden.md)"), which
-          # is correct for GitHub/IDE viewing but not once merged into one PDF: md-to-pdf serves
-          # combined.md from a local http server, so an untouched "kunden.md" link would resolve
-          # to that server's URL and 404 once the PDF is standalone. Every chapter file carries a
-          # matching <a id="..."> anchor (at its top, and at any sub-section other chapters link
-          # to directly) - the chapter-top ones are named "kapitel-<name>" rather than just
-          # "<name>" because a bare id can collide with an unrelated heading's auto-generated slug
-          # elsewhere in the merged document (e.g. README.md's own "## Anmeldung" section) and
-          # silently jump to the wrong place. Rewrite the cross-file links into same-document
-          # anchor links accordingly.
-          sed -E -i 's/\]\((anmeldung|kunden|logistik|benutzer|einstellungen|zugriffsprotokoll|datenauskunft|statistiken|README)\.md#([^)]+)\)/](#\2)/g' combined.md
-          sed -E -i 's/\]\((anmeldung|kunden|logistik|benutzer|einstellungen|zugriffsprotokoll|datenauskunft|statistiken)\.md\)/](#kapitel-\1)/g' combined.md
-      # Everything about the render itself - document title, page geometry (A4 portrait, 2cm
-      # margins), the page-break styles, and the footer with version/date/page numbers - lives in
-      # docs/userguide/md-to-pdf.config.js rather than in CLI flags here. The two env vars below
-      # are the only inputs it can't determine on its own: the release version, and the path to
-      # the runner's preinstalled Chrome (see the --ignore-scripts note above for why puppeteer's
-      # own Chromium isn't available).
-      - name: Render userguide PDF
-        env:
-          USERGUIDE_VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          CHROME_PATH=$(command -v google-chrome-stable || command -v google-chrome || command -v chromium-browser || command -v chromium)
-          if [ -z "$CHROME_PATH" ]; then
-            echo "::error::No Chrome/Chromium executable found on this runner" >&2
-            exit 1
-          fi
-          export CHROME_PATH
-          node_modules/.bin/md-to-pdf combined.md --config-file md-to-pdf.config.js
-        working-directory: docs/userguide
-      - name: Rename PDF to release asset name
-        run: mv docs/userguide/combined.pdf tafel-admin-benutzerhandbuch.pdf
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: userguide-pdf
-          path: tafel-admin-benutzerhandbuch.pdf
-          if-no-files-found: error
-          retention-days: 1
-  github-release:
-    runs-on: ubuntu-26.04
-    needs: [version, build-push-image, userguide-pdf]
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: userguide-pdf
-          path: .
-      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
-        with:
-          tag_name: ${{ needs.version.outputs.version }}
-          files: tafel-admin-benutzerhandbuch.pdf
-          # Appended after `body` by the action itself - this is what gives every release its
-          # "What's Changed" PR list and "Full Changelog" comparison link, directly below the
-          # hand-written Release Notes section below since that's the last section in `body`.
-          generate_release_notes: true
-          body: |
-            ## Docker Image
-
-            ```
-            ghcr.io/wrk-tafel/admin:${{ needs.version.outputs.version }}
-            ```
-
-            Auch getaggt als `latest`. Alle Tags: https://github.com/wrk-tafel/admin/pkgs/container/admin
-
-            ## Benutzerhandbuch
-
-            Das Benutzerhandbuch für diese Version:
-            [tafel-admin-benutzerhandbuch.pdf](https://github.com/wrk-tafel/admin/releases/download/${{ needs.version.outputs.version }}/tafel-admin-benutzerhandbuch.pdf)
-
-            ## Release Notes
-
-            ${{ needs.version.outputs.changelog }}
-  deploy-test:
-    permissions:
-      contents: read
-      packages: write
-    uses: ./.github/workflows/subflow_deploy.yml
-    needs: [version, github-release]
-    with:
-      environment: test
-      version: ${{ needs.version.outputs.version }}
+    needs: verify
     concurrency:
-      group: test-environment
-    secrets:
-      githubToken: ${{ secrets.GITHUB_TOKEN }}
-  deploy-dev:
-    # The release goes to dev alongside test, on the same gates: all three non-production
-    # environments run the same artefact, so a report against dev is a report against the release.
-    permissions:
-      contents: read
-      packages: write
-    uses: ./.github/workflows/subflow_deploy.yml
-    needs: [version, github-release]
-    with:
-      environment: dev
-      version: ${{ needs.version.outputs.version }}
-    concurrency:
-      group: dev-environment
-    secrets:
-      githubToken: ${{ secrets.GITHUB_TOKEN }}
-  # Not held back on any day or hour: the server starts the new version next to the running one and
-  # switches over once it is healthy, so a prod deploy does not interrupt anyone (ADR-0069).
-  deploy-prod:
-    permissions:
-      contents: read
-      packages: write
-    uses: ./.github/workflows/subflow_deploy.yml
-    needs: [version, github-release]
-    with:
-      environment: prod
-      version: ${{ needs.version.outputs.version }}
-    concurrency:
-      group: prod-environment
-    secrets:
-      githubToken: ${{ secrets.GITHUB_TOKEN }}
+      group: main-lighthouse-${{ github.ref }}
+      cancel-in-progress: true

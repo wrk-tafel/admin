@@ -12,7 +12,7 @@
     "CYPRESS_baseUrl": "http://localhost:4200"
   },
   "ci_integration": {
-    "workflow_files": [".github/workflows/main_push.yml"],
+    "workflow_files": [".github/workflows/release.yml"],
     "setup_steps": [
       "cd frontend/src/main/webapp",
       "npm ci",

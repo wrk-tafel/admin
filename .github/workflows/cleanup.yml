@@ -91,8 +91,8 @@ jobs:
           package-type: container
           delete-only-untagged-versions: true
           min-versions-to-keep: 0
-      # Every PR/main-push build tags its image with an immutable short commit
-      # SHA (see pull_request.yml/main_push.yml), so these otherwise accumulate
+      # Every PR build tags its image with an immutable short commit
+      # SHA (see pull_request.yml), so these otherwise accumulate
       # forever. Keep the most recent 2 as a rollback margin and prune the
       # rest; release images ("latest" and semver version tags) must be kept
       # indefinitely.
@@ -100,9 +100,8 @@ jobs:
       # The images the environments run are protected explicitly via the mutable
       # "dev"/"test"/"prod" tags subflow_deploy.yml moves (the server deploys
       # from them, ADR-0080), not by recency: dev is redeployed by every
-      # PR build while test only follows main/release, so counting "the most
-      # recent 2" across all pipelines could otherwise prune the SHA still
-      # running on test once as few as two newer PR-only images existed (#3631).
+      # PR build, so counting "the most recent 2" alone could prune an image
+      # an environment still runs (#3631).
       #
       # This used to be actions/delete-package-versions with an `ignore-versions`
       # regex meant to protect "latest"/semver tags. That action tests the regex

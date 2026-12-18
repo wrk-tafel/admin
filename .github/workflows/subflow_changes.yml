@@ -1,11 +1,11 @@
 name: Detect changes
 
-# Classifies the files a pull request or a main push touches, so the callers can skip the jobs that
+# Classifies the files a pull request touches, so pull_request.yml can skip the jobs that
 # cannot say anything about that change - a docs-only pull request needs no build, no tests, no
 # image and no deployment.
 #
-# The classification is done here rather than with `paths:` filters on the calling workflows'
-# triggers on purpose: a workflow that never starts leaves its checks pending forever, whereas a
+# The classification is done here rather than with `paths:` filters on the calling workflow's
+# trigger on purpose: a workflow that never starts leaves its checks pending forever, whereas a
 # job skipped by an `if:` reports a proper "skipped" conclusion.
 
 on:

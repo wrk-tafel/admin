@@ -66,7 +66,7 @@ whether to offer "Passwort vergessen?", which only works where mails can be sent
 
 `version`/`buildDate` default to `"dev"`/`"unknown"` and are overridden by the
 `TAFELADMIN_VERSION`/`TAFELADMIN_BUILD_DATE` env vars baked into the Docker image at build time —
-the former from the git tag computed in `.github/workflows/release.yml`, the latter the UTC date
+the former from the git tag computed in `.github/workflows/subflow_release.yml`, the latter the UTC date
 (`yyyy-MM-dd`) on which the image is built in `.github/workflows/subflow_docker_image.yml` (see
 `_build/Dockerfile`). They are displayed at the bottom of the sidebar in `DefaultLayoutComponent`.
 
