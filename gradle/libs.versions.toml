@@ -1,7 +1,7 @@
 [versions]
 kotlin = "2.4.21"
 kotlinx-coroutines = "1.11.0"
-spring-boot = "4.2.0"
+spring-boot = "4.2.1"
 spring-modulith = "2.2.0"
 # The Spring Cloud release train that matches the Spring Boot line above. Only spring-cloud-context
 # is used from it (see backend/build.gradle.kts), not the config server/client or the bus.
@@ -37,7 +37,7 @@ mockk = "1.14.12"
 testcontainers = "2.0.5"
 apache-pdfbox = "3.0.8"
 image-comparison = "4.4.0"
-awaitility = "4.4.0"
+awaitility = "4.4.1"
 
 # Plugin versions
 sonarqube = "7.6.0.18749"
