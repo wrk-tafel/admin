@@ -381,28 +381,22 @@ export class CheckinComponent {
 
   /**
    * A goodwill package ("Kulanzpaket") for persons without a customer number. It takes the place of a
-   * check-in of its own, so it shows up as the last accepted one and can be undone the same way.
+   * check-in of its own, so it shows up as the last accepted one and can be undone the same way. The
+   * dialog hands it out itself and only closes with a request once that succeeded.
    */
   openGoodwillTicketDialog() {
     this.dialog.open(GoodwillTicketDialogComponent).afterClosed().subscribe(request => {
       if (!request) {
         return;
       }
-      this.distributionApiService.assignGoodwillTicket(request).subscribe({
-        next: () => {
-          this.lastAcceptedCheckin.set({ticketNumber: request.ticketNumber});
-          const snackBarRef = this.toastr.success(
-            `Kulanzpaket → Ticket ${request.ticketNumber} ausgegeben.`,
-            undefined,
-            {action: 'Rückgängig', durationMs: 8000}
-          );
-          snackBarRef.onAction().subscribe(() => this.undoLastCheckin());
-          this.customerIdInputRef()?.nativeElement?.focus?.();
-        },
-        // the interceptor already toasted and recorded the failure (e.g. the ticket number is taken)
-        error: () => {
-        }
-      });
+      this.lastAcceptedCheckin.set({ticketNumber: request.ticketNumber});
+      const snackBarRef = this.toastr.success(
+        `Kulanzpaket → Ticket ${request.ticketNumber} ausgegeben.`,
+        undefined,
+        {action: 'Rückgängig', durationMs: 8000}
+      );
+      snackBarRef.onAction().subscribe(() => this.undoLastCheckin());
+      this.customerIdInputRef()?.nativeElement?.focus?.();
     });
   }
 

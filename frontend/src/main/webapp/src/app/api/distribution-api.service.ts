@@ -33,8 +33,8 @@ export class DistributionApiService {
   }
 
   /** A goodwill package ("Kulanzpaket"): a ticket for persons who are not a registered customer. */
-  assignGoodwillTicket(request: GoodwillTicketRequest): Observable<void> {
-    return this.http.post<void>('/distributions/goodwill-tickets', request);
+  assignGoodwillTicket(request: GoodwillTicketRequest, context?: HttpContext): Observable<void> {
+    return this.http.post<void>('/distributions/goodwill-tickets', request, {context});
   }
 
   /**

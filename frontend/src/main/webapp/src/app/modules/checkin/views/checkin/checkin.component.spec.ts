@@ -72,7 +72,6 @@ describe('CheckinComponent', () => {
         };
         const distributionApiServiceSpy = {
             assignCustomer: vi.fn().mockName('DistributionApiService.assignCustomer'),
-            assignGoodwillTicket: vi.fn().mockName('DistributionApiService.assignGoodwillTicket'),
             deleteGoodwillTicket: vi.fn().mockName('DistributionApiService.deleteGoodwillTicket')
         };
         dialogAfterClosed = new Subject<GoodwillTicketRequest | undefined>();
@@ -959,31 +958,30 @@ describe('CheckinComponent', () => {
         expect(toastr.success).toHaveBeenCalledWith('Ticket 55 von Kunde Nr. 133 wurde rückgängig gemacht.');
     });
 
-    it('hands out a goodwill package from the dialog and shows it as the last check-in', () => {
+    it('shows a goodwill package handed out in the dialog as the last check-in', () => {
         const fixture = TestBed.createComponent(CheckinComponent);
         const component = fixture.componentInstance;
         component.customerNotes.set([]);
-        distributionApiService.assignGoodwillTicket.mockReturnValue(of(undefined));
 
         component.openGoodwillTicketDialog();
         const request = {ticketNumber: 12, personCount: 3, infantCount: 1, firstname: 'Max', lastname: 'Muster', birthDate: '1990-05-01'};
         dialogAfterClosed.next(request);
 
         expect(dialog.open).toHaveBeenCalledWith(GoodwillTicketDialogComponent);
-        expect(distributionApiService.assignGoodwillTicket).toHaveBeenCalledWith(request);
         expect(component.lastAcceptedCheckin()).toEqual({ticketNumber: 12});
         expect(toastr.success).toHaveBeenCalledWith(
             'Kulanzpaket → Ticket 12 ausgegeben.', undefined, {action: 'Rückgängig', durationMs: 8000});
     });
 
-    it('a cancelled goodwill dialog hands out nothing', () => {
+    it('a cancelled goodwill dialog leaves the last check-in alone', () => {
         const fixture = TestBed.createComponent(CheckinComponent);
         fixture.componentInstance.customerNotes.set([]);
 
         fixture.componentInstance.openGoodwillTicketDialog();
         dialogAfterClosed.next(undefined);
 
-        expect(distributionApiService.assignGoodwillTicket).not.toHaveBeenCalled();
+        expect(fixture.componentInstance.lastAcceptedCheckin()).toBeUndefined();
+        expect(toastr.success).not.toHaveBeenCalled();
     });
 
     it('undoLastCheckin takes back a goodwill package by its ticket number', () => {

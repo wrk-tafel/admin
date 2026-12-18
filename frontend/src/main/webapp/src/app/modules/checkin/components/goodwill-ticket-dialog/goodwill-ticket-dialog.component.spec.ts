@@ -1,13 +1,16 @@
 import type {MockedObject} from 'vitest';
 import {TestBed} from '@angular/core/testing';
 import {MatDialogRef} from '@angular/material/dialog';
-import {of} from 'rxjs';
+import {HttpErrorResponse} from '@angular/common/http';
+import {of, Subject, throwError} from 'rxjs';
 import {GoodwillTicketDialogComponent, RECIPIENT_LOOKUP_DEBOUNCE_MS} from './goodwill-ticket-dialog.component';
 import {DistributionApiService} from '../../../../api/distribution-api.service';
+import {TafelToastrService} from '../../../../common/components/tafel-toastr/tafel-toastr.service';
 
 describe('GoodwillTicketDialogComponent', () => {
   let dialogRef: MockedObject<MatDialogRef<GoodwillTicketDialogComponent>>;
   let distributionApiService: MockedObject<DistributionApiService>;
+  let toastr: MockedObject<TafelToastrService>;
 
   beforeEach(() => {
     dialogRef = {
@@ -15,13 +18,18 @@ describe('GoodwillTicketDialogComponent', () => {
     } as any;
     distributionApiService = {
       getGoodwillRecipientHistory: vi.fn().mockName('DistributionApiService.getGoodwillRecipientHistory')
-        .mockReturnValue(of({items: [], customers: []}))
+        .mockReturnValue(of({items: [], customers: []})),
+      assignGoodwillTicket: vi.fn().mockName('DistributionApiService.assignGoodwillTicket').mockReturnValue(of(undefined))
+    } as any;
+    toastr = {
+      error: vi.fn().mockName('TafelToastrService.error')
     } as any;
 
     TestBed.configureTestingModule({
       providers: [
         {provide: MatDialogRef, useValue: dialogRef},
-        {provide: DistributionApiService, useValue: distributionApiService}
+        {provide: DistributionApiService, useValue: distributionApiService},
+        {provide: TafelToastrService, useValue: toastr}
       ]
     }).compileComponents();
   });
@@ -49,7 +57,7 @@ describe('GoodwillTicketDialogComponent', () => {
     expect(component.valid()).toBe(false);
   });
 
-  it('closes with the goodwill package and its recipient once everything is given', () => {
+  it('hands out the goodwill package and closes with it once everything is given', () => {
     const component = createWithRecipient();
     component.ticketNumber.set(12);
     component.personCount.set(3);
@@ -57,9 +65,72 @@ describe('GoodwillTicketDialogComponent', () => {
 
     component.confirm();
 
-    expect(dialogRef.close).toHaveBeenCalledWith({
+    const request = {
       ticketNumber: 12, personCount: 3, infantCount: 1, firstname: 'Max', lastname: 'Muster', birthDate: '1990-05-01'
-    });
+    };
+    expect(distributionApiService.assignGoodwillTicket).toHaveBeenCalledExactlyOnceWith(request, expect.anything());
+    expect(dialogRef.close).toHaveBeenCalledWith(request);
+  });
+
+  it('stays open and marks the ticket number field when the number is taken, until another one is entered', async () => {
+    distributionApiService.assignGoodwillTicket.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+      status: 409, error: {detail: 'Ticketnummer 12 bereits vergeben!'}
+    })));
+    const fixture = TestBed.createComponent(GoodwillTicketDialogComponent);
+    const component = fixture.componentInstance;
+    component.firstname.set('Max');
+    component.lastname.set('Muster');
+    component.birthDate.set(new Date(1990, 4, 1));
+    component.ticketNumber.set(12);
+    await fixture.whenStable();
+    const element: HTMLElement = fixture.nativeElement;
+    const input = element.querySelector<HTMLInputElement>('[testid="goodwillTicketNumberInput"]')!;
+
+    component.confirm();
+    await fixture.whenStable();
+
+    expect(dialogRef.close).not.toHaveBeenCalled();
+    expect(toastr.error).not.toHaveBeenCalled();
+    expect(element.querySelector('[testid="goodwillTicketNumberError"]')?.textContent).toContain('Ticketnummer 12 bereits vergeben!');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input.closest('mat-form-field')?.classList).toContain('mat-form-field-invalid');
+    expect(component.firstname()).toBe('Max');
+
+    input.value = '13';
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+
+    expect(element.querySelector('[testid="goodwillTicketNumberError"]')).toBeNull();
+    expect(input.closest('mat-form-field')?.classList).not.toContain('mat-form-field-invalid');
+
+    component.confirm();
+    expect(dialogRef.close).toHaveBeenCalledWith(expect.objectContaining({ticketNumber: 13}));
+  });
+
+  it('stays open with a toast when handing out fails for another reason', () => {
+    distributionApiService.assignGoodwillTicket.mockReturnValue(throwError(() => new HttpErrorResponse({status: 500})));
+    const component = createWithRecipient();
+    component.ticketNumber.set(12);
+
+    component.confirm();
+
+    expect(dialogRef.close).not.toHaveBeenCalled();
+    expect(component.ticketNumberError()).toBeUndefined();
+    expect(component.submitting()).toBe(false);
+    expect(dialogRef.disableClose).toBe(false);
+    expect(toastr.error).toHaveBeenCalledWith('Interner Serverfehler!', 'Kulanzpaket konnte nicht ausgegeben werden!');
+  });
+
+  it('sends one request only and cannot be closed while it runs', () => {
+    distributionApiService.assignGoodwillTicket.mockReturnValue(new Subject<void>());
+    const component = createWithRecipient();
+    component.ticketNumber.set(12);
+
+    component.confirm();
+    component.confirm();
+
+    expect(distributionApiService.assignGoodwillTicket).toHaveBeenCalledTimes(1);
+    expect(dialogRef.disableClose).toBe(true);
   });
 
   it('does not close without a name', () => {

@@ -26,7 +26,7 @@ Wurde ein Kunde angezeigt, erscheint darunter ein großflächiges, farbiges Stat
 Manchmal bekommt jemand ein Paket, der noch kein Kunde ist – etwa eine Person, die zur Aufnahme gekommen ist, aber die nötigen Unterlagen nicht dabei hat. Damit sie trotzdem ganz normal aufgerufen wird und auf der Kundenliste steht (statt händisch nachgetragen zu werden), gibt es in der **Kunden-Annahme** die Schaltfläche **Kulanzpaket**. Sie öffnet einen Dialog mit diesen Feldern:
 
 - **Vorname**, **Nachname** und **Geburtsdatum**: Wer das Paket bekommt (alle drei Pflicht), am besten so wie im Ausweis.
-- **Ticket-Nummer**: Die Nummer, die die Person erhält. Sie darf in der laufenden Ausgabe noch nicht vergeben sein – umgekehrt kann danach auch kein Kunde mehr diese Nummer bekommen.
+- **Ticket-Nummer**: Die Nummer, die die Person erhält. Sie darf in der laufenden Ausgabe noch nicht vergeben sein – umgekehrt kann danach auch kein Kunde mehr diese Nummer bekommen. Ist die Nummer schon vergeben, bleibt der Dialog mit allen Eingaben offen, das Feld wird rot und darunter steht "Ticketnummer … bereits vergeben!"; nach Eingabe einer anderen Nummer geht es mit **Ausgeben** weiter.
 - **Personen**: Für wie viele Personen das Paket ist (mindestens 1).
 - **davon unter 3 Jahren**: Wie viele davon Kleinkinder sind; das kann nicht mehr sein als die Personenanzahl.
 

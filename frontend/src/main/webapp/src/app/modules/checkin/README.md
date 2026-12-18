@@ -99,6 +99,10 @@ customer", the amber one (`goodwillHistory`) lists earlier packages with a match
 leaves out the stored birth date of a match found by the name alone, so the template guards every
 `birthDate` with `@if`.
 
+The dialog sends `POST /distributions/goodwill-tickets` itself and closes only once that succeeded, so a
+failure keeps everything entered: a `409` (the ticket number is taken) is shown at the ticket number field
+(`goodwillTicketNumberError`) until the number changes, anything else as a toast.
+
 On the ticket monitor control a goodwill ticket has no cost contribution, so
 `TicketScreenControlComponent` shows a single "Weiter (Kulanzpaket)" button (`goodwill-next-button`,
 Enter) instead of paid / not paid / partially paid, and ignores the N/T shortcuts.

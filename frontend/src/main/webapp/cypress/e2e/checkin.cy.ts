@@ -422,6 +422,23 @@ describe('CheckIn', () => {
     cy.get('.toast-message').should('be.visible').should('contain.text', 'Ticketnummer 20 bereits vergeben!');
     cy.byTestId('cancelButton').click();
 
+    // nor can another goodwill package: the dialog stays open and says so at the field
+    cy.byTestId('goodwillTicketButton').click();
+    cy.byTestId('goodwillFirstnameInput').type('Otto');
+    cy.byTestId('goodwillLastnameInput').type(`Kulanz${Date.now()}`);
+    cy.byTestId('goodwillBirthDateInput').type('05.06.1975');
+    cy.byTestId('goodwillTicketNumberInput').type('20');
+    cy.byTestId('okButton').click();
+    cy.byTestId('goodwillTicketNumberError').should('be.visible').should('contain.text', 'Ticketnummer 20 bereits vergeben!');
+    cy.byTestId('goodwillTicketNumberInput').should('have.attr', 'aria-invalid', 'true');
+    cy.byTestId('goodwillFirstnameInput').should('have.value', 'Otto');
+    cy.byTestId('okButton').should('be.disabled');
+    cy.checkDialogAccessibility();
+    cy.byTestId('goodwillTicketNumberInput').clear().type('23');
+    cy.byTestId('goodwillTicketNumberError').should('not.exist');
+    cy.byTestId('okButton').should('be.enabled');
+    cy.byTestId('cancelButton').click();
+
     cy.byTestId('undoLastCheckinButton').click();
     cy.get('.toast-message').should('be.visible').should('contain.text', 'Kulanzpaket mit Ticket 20 wurde rückgängig gemacht.');
     assertDashboardCustomerCount(0);

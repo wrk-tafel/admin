@@ -85,9 +85,13 @@
 
       <mat-form-field>
         <mat-label>Ticket-Nummer</mat-label>
-        <input testid="goodwillTicketNumberInput" matInput type="number" min="1"
-               [ngModel]="ticketNumber()" (ngModelChange)="ticketNumber.set($event)"
+        <input testid="goodwillTicketNumberInput" matInput type="number" min="1" #ticketNumberInput
+               [ngModel]="ticketNumber()" (ngModelChange)="changeTicketNumber($event)"
+               [errorStateMatcher]="ticketNumberErrorMatcher" [readonly]="submitting()"
                (keydown.enter)="confirm()" (wheel)="$event.preventDefault()">
+        @if (ticketNumberError(); as message) {
+          <mat-error testid="goodwillTicketNumberError">{{ message }}</mat-error>
+        }
       </mat-form-field>
       <mat-form-field>
         <mat-label>Personen</mat-label>
@@ -107,7 +111,8 @@
     </div>
   </div>
   <div tafel-dialog-actions>
-    <button testid="okButton" matButton="filled" (click)="confirm()" [disabled]="!valid() || !!birthDateModel.invalid">Ausgeben</button>
-    <button testid="cancelButton" matButton="outlined" (click)="dialogRef.close()">Abbrechen</button>
+    <button testid="okButton" matButton="filled" (click)="confirm()"
+            [disabled]="!valid() || !!birthDateModel.invalid || submitting() || !!ticketNumberError()">Ausgeben</button>
+    <button testid="cancelButton" matButton="outlined" (click)="dialogRef.close()" [disabled]="submitting()">Abbrechen</button>
   </div>
 </tafel-dialog>
