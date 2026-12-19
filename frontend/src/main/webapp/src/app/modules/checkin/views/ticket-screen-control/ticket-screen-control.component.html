@@ -32,7 +32,12 @@
                 <mat-icon svgIcon="chevron_right"></mat-icon>
               </button>
             </div>
-            <div class="text-7xl sm:text-8xl font-bold leading-none" testid="current-ticket-number">{{ currentTicket()?.ticketNumber ?? '-' }}</div>
+            @if (currentTicket()?.goodwill) {
+              <!-- a goodwill package has no ticket number - they are called after every numbered ticket -->
+              <div class="text-4xl sm:text-5xl font-bold leading-none" testid="current-ticket-number">Kulanzpaket</div>
+            } @else {
+              <div class="text-7xl sm:text-8xl font-bold leading-none" testid="current-ticket-number">{{ currentTicket()?.ticketNumber ?? '-' }}</div>
+            }
           </div>
 
           @if (queueRemaining() !== null) {

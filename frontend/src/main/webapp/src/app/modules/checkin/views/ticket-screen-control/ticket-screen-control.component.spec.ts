@@ -124,7 +124,7 @@ describe('TicketScreenControlComponent', () => {
 
   it('labels a goodwill package instead of a household', async () => {
     const response: TicketScreenTicketResponse = {
-      ticketNumber: 5, householdId: null, pendingCostContribution: null, goodwill: true, goodwillPersonCount: 3
+      ticketNumber: null, householdId: null, pendingCostContribution: null, goodwill: true, goodwillPersonCount: 3
     };
     distributionTicketScreenApiService.getCurrentTicket.mockReturnValue(of(response));
 
@@ -133,12 +133,13 @@ describe('TicketScreenControlComponent', () => {
 
     const element: HTMLElement = fixture.nativeElement;
     expect(element.querySelector('[testid="current-ticket-goodwill"]')?.textContent?.trim()).toBe('Kulanzpaket (3 Personen)');
+    expect(element.querySelector('[testid="current-ticket-number"]')?.textContent?.trim()).toBe('Kulanzpaket');
     expect(element.querySelector('[testid="current-ticket-household"]')).toBeNull();
   });
 
   it('offers a goodwill package only "Weiter", since it owes no cost contribution', async () => {
     const response: TicketScreenTicketResponse = {
-      ticketNumber: 5, householdId: null, pendingCostContribution: null, goodwill: true, goodwillPersonCount: 1
+      ticketNumber: null, householdId: null, pendingCostContribution: null, goodwill: true, goodwillPersonCount: 1
     };
     distributionTicketScreenApiService.getCurrentTicket.mockReturnValue(of(response));
 
@@ -599,7 +600,7 @@ describe('TicketScreenControlComponent', () => {
       const component = fixture.componentInstance;
       component.currentDistribution = signal({id: 1, startedAt: '', endedAt: null} as any);
       component.currentTicket.set({
-        ticketNumber: 5, householdId: null, pendingCostContribution: null, goodwill: true, goodwillPersonCount: 1
+        ticketNumber: null, householdId: null, pendingCostContribution: null, goodwill: true, goodwillPersonCount: 1
       });
 
       component.handleKeyboardShortcut(keydown('n'));

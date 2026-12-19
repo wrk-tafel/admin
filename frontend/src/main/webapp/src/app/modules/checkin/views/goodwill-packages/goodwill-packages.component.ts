@@ -77,7 +77,7 @@ export class GoodwillPackagesComponent {
       : `${data.totalCount} Kulanzpakete gefunden, Seite ${data.currentPage}`;
   });
 
-  protected readonly displayedColumns = ['distributionDate', 'ticketNumber', 'name', 'birthDate', 'persons'];
+  protected readonly displayedColumns = ['distributionDate', 'name', 'birthDate', 'persons'];
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
 
   onSearchInput(value: string) {

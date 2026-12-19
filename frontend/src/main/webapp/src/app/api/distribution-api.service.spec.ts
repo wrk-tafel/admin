@@ -68,17 +68,19 @@ describe('DistributionApiService', () => {
   });
 
   it('assign goodwill ticket', () => {
+    let result: unknown;
     apiService.assignGoodwillTicket({
-      ticketNumber: 7, personCount: 3, infantCount: 1, firstname: 'Max', lastname: 'Muster', birthDate: '1990-05-01'
-    }).subscribe();
+      personCount: 3, infantCount: 1, firstname: 'Max', lastname: 'Muster', birthDate: '1990-05-01'
+    }).subscribe(r => result = r);
 
     const req = httpMock.expectOne({method: 'POST', url: '/distributions/goodwill-tickets'});
-    req.flush(null);
+    req.flush({id: 42});
     httpMock.verify();
 
     expect(req.request.body).toEqual({
-      ticketNumber: 7, personCount: 3, infantCount: 1, firstname: 'Max', lastname: 'Muster', birthDate: '1990-05-01'
+      personCount: 3, infantCount: 1, firstname: 'Max', lastname: 'Muster', birthDate: '1990-05-01'
     });
+    expect(result).toEqual({id: 42});
   });
 
   it('get goodwill recipient history sends the name in the body', () => {

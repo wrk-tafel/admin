@@ -12,11 +12,11 @@ describe('GoodwillPackagesComponent', () => {
   let fileHelperService: MockedObject<FileHelperService>;
 
   const named: GoodwillPackageListItem = {
-    distributionDate: '2026-12-10', ticketNumber: 4, firstname: 'Max', lastname: 'Muster', birthDate: '1990-05-01',
+    distributionDate: '2026-12-10', firstname: 'Max', lastname: 'Muster', birthDate: '1990-05-01',
     personCount: 3, infantCount: 1
   };
   const cleared: GoodwillPackageListItem = {
-    distributionDate: '2025-01-10', ticketNumber: 7, firstname: null, lastname: null, birthDate: null, personCount: 1, infantCount: 0
+    distributionDate: '2025-01-10', firstname: null, lastname: null, birthDate: null, personCount: 1, infantCount: 0
   };
 
   function page(items: GoodwillPackageListItem[], totalCount = items.length): PagedResponse<GoodwillPackageListItem> {

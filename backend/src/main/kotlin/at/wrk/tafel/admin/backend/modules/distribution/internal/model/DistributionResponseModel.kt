@@ -42,14 +42,12 @@ data class AssignHouseholdRequest(
 )
 
 /**
- * A goodwill package ("Kulanzpaket") - a ticket for persons who are not a registered household. The
- * recipient's name and birth date are recorded so a later check-in can tell whether they
+ * A goodwill package ("Kulanzpaket") - a ticket for persons who are not a registered household. It gets
+ * no ticket number: goodwill packages are called after every numbered ticket. The recipient's name and birth date are recorded so a later check-in can tell whether they
  * already got one.
  */
 @ExcludeFromTestCoverage
 data class GoodwillTicketRequest(
-    @field:Positive
-    val ticketNumber: Int,
     @field:Positive
     @field:Max(99)
     val personCount: Int,
@@ -108,7 +106,6 @@ data class GoodwillCustomerMatchItem(
 data class GoodwillPackageItem(
     /** The day the distribution was started. */
     val distributionDate: LocalDate,
-    val ticketNumber: Int,
     val firstname: String?,
     val lastname: String?,
     val birthDate: LocalDate?,
@@ -136,9 +133,13 @@ data class TicketNumberResponse(
 @ExcludeFromTestCoverage
 data class TicketHouseholdResponse(
     val ticketNumber: Int,
-    /** `null` for a goodwill package ("Kulanzpaket"), which belongs to no household. */
-    val householdId: Long?,
-    val goodwill: Boolean = false,
+    val householdId: Long,
+)
+
+/** A goodwill package just handed out - its [id] is what takes it back again, since it has no ticket number. */
+@ExcludeFromTestCoverage
+data class GoodwillTicketResponse(
+    val id: Long,
 )
 
 @ExcludeFromTestCoverage
@@ -176,7 +177,6 @@ data class GoodwillPackageSearchRequest(
 data class GoodwillPackageListItem(
     /** The day the distribution was started. */
     val distributionDate: LocalDate,
-    val ticketNumber: Int,
     /** `null` once the retention job cleared the recipient - likewise [lastname] and [birthDate]. */
     val firstname: String?,
     val lastname: String?,

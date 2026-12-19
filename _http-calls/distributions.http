@@ -20,12 +20,11 @@ Content-Type: application/json
   "ticketNumber": 100
 }
 
-### Hand out a goodwill package (ticket without a household)
+### Hand out a goodwill package (ticket without a household and without a ticket number) - answers with its id
 POST {{baseApiPath}}/distributions/goodwill-tickets
 Content-Type: application/json
 
 {
-  "ticketNumber": 101,
   "personCount": 3,
   "infantCount": 1,
   "firstname": "Max",
@@ -56,8 +55,8 @@ Content-Type: application/json
 ### Privacy notice (Art. 13 GDPR) to hand out with a goodwill package
 GET {{baseApiPath}}/distributions/goodwill-tickets/privacy-notice
 
-### Take back a goodwill package that hasn't been called yet
-DELETE {{baseApiPath}}/distributions/goodwill-tickets/101
+### Take back a goodwill package that hasn't been called yet, by the id the hand-out answered with
+DELETE {{baseApiPath}}/distributions/goodwill-tickets/42
 
 ### Save statistic data to distribution
 POST {{baseApiPath}}/distributions/statistics

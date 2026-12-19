@@ -49,10 +49,6 @@
               {{ item.distributionDate | date : 'dd.MM.yyyy' }}
             </td>
           </ng-container>
-          <ng-container matColumnDef="ticketNumber">
-            <th mat-header-cell *matHeaderCellDef class="px-6 py-2 text-left">Ticket</th>
-            <td mat-cell *matCellDef="let item; let i = index" [attr.testid]="'goodwill-ticket-' + i" class="px-4 py-2">{{ item.ticketNumber }}</td>
-          </ng-container>
           <ng-container matColumnDef="name">
             <th mat-header-cell *matHeaderCellDef class="px-6 py-2 text-left">Name</th>
             <td mat-cell *matCellDef="let item; let i = index" [attr.testid]="'goodwill-name-' + i" class="px-4 py-2">
@@ -86,7 +82,7 @@
           @for (item of data()!.items; track $index) {
             <mat-card testid="goodwill-card">
               <mat-card-header class="font-semibold">
-                {{ item.distributionDate | date : 'dd.MM.yyyy' }} - Ticket {{ item.ticketNumber }}
+                {{ item.distributionDate | date : 'dd.MM.yyyy' }}
               </mat-card-header>
               <mat-card-content>
                 <div class="grid grid-cols-2 gap-2">

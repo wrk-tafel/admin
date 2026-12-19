@@ -32,9 +32,13 @@ export class DistributionApiService {
     return this.http.post<void>('/distributions/households', body, {context});
   }
 
-  /** A goodwill package ("Kulanzpaket"): a ticket for persons who are not a registered customer. */
-  assignGoodwillTicket(request: GoodwillTicketRequest, context?: HttpContext): Observable<void> {
-    return this.http.post<void>('/distributions/goodwill-tickets', request, {context});
+  /**
+   * A goodwill package ("Kulanzpaket"): a ticket for persons who are not a registered customer. It gets
+   * no ticket number - goodwill packages are called after every numbered ticket - so the answer carries
+   * the id that {@link deleteGoodwillTicket} takes it back by.
+   */
+  assignGoodwillTicket(request: GoodwillTicketRequest): Observable<GoodwillTicketResponse> {
+    return this.http.post<GoodwillTicketResponse>('/distributions/goodwill-tickets', request);
   }
 
   /**
@@ -55,8 +59,8 @@ export class DistributionApiService {
     return this.http.get('/distributions/goodwill-tickets/privacy-notice', {responseType: 'blob', observe: 'response'});
   }
 
-  deleteGoodwillTicket(ticketNumber: number): Observable<void> {
-    return this.http.delete<void>(`/distributions/goodwill-tickets/${ticketNumber}`);
+  deleteGoodwillTicket(id: number): Observable<void> {
+    return this.http.delete<void>(`/distributions/goodwill-tickets/${id}`);
   }
 
   saveStatistic(employeeCount: number, selectedShelterIds: number[]): Observable<void> {
@@ -116,13 +120,16 @@ interface AssignHouseholdRequest {
 }
 
 export interface GoodwillTicketRequest {
-  ticketNumber: number;
   personCount: number;
   infantCount: number;
   firstname: string;
   lastname: string;
   /** `yyyy-MM-dd` */
   birthDate: string;
+}
+
+export interface GoodwillTicketResponse {
+  id: number;
 }
 
 export interface GoodwillRecipientSearchRequest {
@@ -156,7 +163,6 @@ export interface GoodwillCustomerMatchItem {
 export interface GoodwillPackageItem {
   /** `yyyy-MM-dd`, the day the distribution was started. */
   distributionDate: string;
-  ticketNumber: number;
   firstname: string | null;
   lastname: string | null;
   birthDate: string | null;
@@ -193,7 +199,6 @@ export interface GoodwillPackageSearchRequest {
 export interface GoodwillPackageListItem {
   /** `yyyy-MM-dd`, the day the distribution was started. */
   distributionDate: string;
-  ticketNumber: number;
   /** `null` once the name was deleted after the retention period - likewise `lastname` and `birthDate`. */
   firstname: string | null;
   lastname: string | null;

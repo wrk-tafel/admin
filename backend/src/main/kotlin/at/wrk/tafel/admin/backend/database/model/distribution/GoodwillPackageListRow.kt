@@ -6,7 +6,6 @@ import java.time.LocalDateTime
 /** One goodwill package of [DistributionHouseholdRepository.findGoodwillPackages]. */
 interface GoodwillPackageListRow {
     val distributionStartedAt: LocalDateTime
-    val ticketNumber: Int
 
     /** `null` once the retention job cleared the recipient - likewise [lastname] and [birthDate]. */
     val firstname: String?
