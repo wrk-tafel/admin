@@ -11,7 +11,10 @@ import {CustomerNoteApiService, CustomerNotesResponse} from '../../../../api/cus
 import {Router} from '@angular/router';
 import {DistributionApiService, DistributionItem} from '../../../../api/distribution-api.service';
 import {MatDialog} from '@angular/material/dialog';
-import {GoodwillTicketDialogComponent, GoodwillTicketHandout} from '../../components/goodwill-ticket-dialog/goodwill-ticket-dialog.component';
+import {
+    GoodwillTicketDialogComponent,
+    GoodwillTicketHandout
+} from '../../components/goodwill-ticket-dialog/goodwill-ticket-dialog.component';
 import {FormsModule} from '@angular/forms';
 import {signal} from '@angular/core';
 import {DistributionTicketApiService} from '../../../../api/distribution-ticket-api.service';
