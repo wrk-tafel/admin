@@ -21,6 +21,11 @@ class DistributionTicketScreenController(
     companion object {
         const val TICKET_SCREEN_SHOW_VALUE_NOTIFICATION_NAME = "ticket_screen_show_value"
         const val TICKET_SCREEN_TITLE = "Ticket"
+
+        /** What the monitor shows for a goodwill package, which has no ticket number to call. */
+        const val TICKET_SCREEN_GOODWILL_VALUE = "Kulanzpaket"
+
+        fun monitorValue(ticketNumber: Int?, goodwill: Boolean): String? = if (goodwill) TICKET_SCREEN_GOODWILL_VALUE else ticketNumber?.toString()
     }
 
     @PostMapping("/show-text")
@@ -43,7 +48,7 @@ class DistributionTicketScreenController(
     fun showCurrentTicket(): TicketScreenTicketResponse {
         val response = service.getCurrentTicketScreenTicket()
 
-        saveToOutbox(text = TICKET_SCREEN_TITLE, response.ticketNumber?.toString())
+        saveToOutbox(text = TICKET_SCREEN_TITLE, value = monitorValue(response.ticketNumber, response.goodwill))
         return response
     }
 
@@ -53,7 +58,7 @@ class DistributionTicketScreenController(
     fun showPreviousTicket(): TicketScreenTicketResponse {
         val response = service.reopenAndGetPreviousTicket()
 
-        saveToOutbox(text = TICKET_SCREEN_TITLE, value = response.ticketNumber?.toString())
+        saveToOutbox(text = TICKET_SCREEN_TITLE, value = monitorValue(response.ticketNumber, response.goodwill))
         return response
     }
 
@@ -63,7 +68,7 @@ class DistributionTicketScreenController(
     fun showNextTicket(@Valid @RequestBody request: TicketScreenShowNextTicketRequest): TicketScreenTicketResponse {
         val response = service.closeCurrentTicketAndGetNext(request.costContributionPaid, request.costContributionPaidAmount)
 
-        saveToOutbox(text = TICKET_SCREEN_TITLE, value = response.ticketNumber?.toString())
+        saveToOutbox(text = TICKET_SCREEN_TITLE, value = monitorValue(response.ticketNumber, response.goodwill))
         return response
     }
 
@@ -74,7 +79,7 @@ class DistributionTicketScreenController(
     fun skipTicket(): TicketScreenTicketResponse {
         val response = service.skipCurrentTicketAndGetNext()
 
-        saveToOutbox(text = TICKET_SCREEN_TITLE, value = response.ticketNumber?.toString())
+        saveToOutbox(text = TICKET_SCREEN_TITLE, value = monitorValue(response.ticketNumber, response.goodwill))
         return response
     }
 
@@ -114,13 +119,14 @@ data class TicketScreenShowNextTicketRequest(
 
 @ExcludeFromTestCoverage
 data class TicketScreenTicketResponse(
+    /** `null` when nothing is left to call - or for a goodwill package, see [goodwill]. */
     val ticketNumber: Int?,
     val householdId: Long?,
     val pendingCostContribution: BigDecimal?,
     val householdName: String? = null,
     val processedTicketsCount: Int? = null,
     val totalTicketsCount: Int? = null,
-    /** A goodwill package ("Kulanzpaket") - no household behind it, so [householdId] is `null`. */
+    /** A goodwill package ("Kulanzpaket") - no household and no ticket number behind it, so [householdId] and [ticketNumber] are `null`. */
     val goodwill: Boolean = false,
     val goodwillPersonCount: Int? = null,
 )

@@ -33,6 +33,7 @@ data class HouseholdListPdfModel(
     val logoContentType: String,
     val logoBytes: ByteArray,
     val title: String,
+    /** The ticket number of the halftime row - `null` when that row is a goodwill package, which has none. */
     val halftimeTicketNumber: Int?,
     val countHouseholdsOverall: Int?,
     val countPersonsOverall: Int?,
@@ -69,10 +70,13 @@ data class HouseholdListPdfModel(
 
 @ExcludeFromTestCoverage
 data class HouseholdListItem(
-    val ticketNumber: Int,
+    /** `null` for a goodwill package, which has no ticket number. */
+    val ticketNumber: Int?,
     /** `null` for a goodwill package ("Kulanzpaket"), which belongs to no household. */
     val householdId: Long?,
     val goodwill: Boolean = false,
     val countPersons: Int,
     val countInfants: Int,
+    /** The row after which half of the tickets are through - marked on the list. */
+    val halftime: Boolean = false,
 )

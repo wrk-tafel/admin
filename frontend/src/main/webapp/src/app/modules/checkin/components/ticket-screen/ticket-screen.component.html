@@ -21,7 +21,8 @@
        reads as authoritative rather than competing with a still-bright, possibly stale number. -->
   <div role="status" class="flex flex-col items-center transition-opacity duration-500" [class.opacity-30]="!connected()">
     <div testid="title" class="text-white text-[20cqmin] leading-tight">{{ text() }}</div>
-    <div testid="text" class="text-white text-[48cqmin] leading-none" [class.tafel-ticket-screen-pulse]="justChanged()">{{ value() }}</div>
+    <div testid="text" class="text-white leading-none" [class]="valueSizeClass()"
+         [class.tafel-ticket-screen-pulse]="justChanged()">{{ value() }}</div>
     @if (previousTicketValue(); as previousValue) {
       <div testid="previousTicket" class="text-white/60 text-[7cqmin] mt-[3cqh]">Zuvor: {{ previousValue }}</div>
     }

@@ -90,7 +90,9 @@ It only fires once `hasReceivedDistribution()` (from `GlobalStateService`, set o
 
 A goodwill package is a ticket for a person without a customer number. `CheckinComponent`'s
 "Kulanzpaket" button opens `GoodwillTicketDialogComponent`, which takes the recipient's first name,
-last name and birth date (all required) plus ticket number, person count and infants. Once the three
+last name and birth date (all required) plus person count and infants. A goodwill package gets no
+ticket number: the backend calls goodwill packages after every numbered ticket, in the order they were
+handed out, and lists them last on the Kundenliste. Once the three
 recipient fields are valid, an `rxResource` (debounced by `RECIPIENT_LOOKUP_DEBOUNCE_MS`) asks
 `POST /distributions/goodwill-tickets/recipient-history` for earlier packages of the same person and
 for registered persons it may be: the red box (`goodwillCustomerMatches`) says "probably already a
@@ -100,10 +102,13 @@ leaves out the stored birth date of a match found by the name alone, so the temp
 `birthDate` with `@if`.
 
 The dialog sends `POST /distributions/goodwill-tickets` itself and closes only once that succeeded, so a
-failure keeps everything entered: a `409` (the ticket number is taken) is shown at the ticket number field
-(`goodwillTicketNumberError`) until the number changes, anything else as a toast.
+failure keeps everything entered and is shown as a toast. It closes with the package's `id` from the
+response (`GoodwillTicketHandout`), which is what "Rückgängig" on the check-in screen takes it back by
+(`DELETE /distributions/goodwill-tickets/{id}`) - there is no ticket number to name it by.
 
-On the ticket monitor control a goodwill ticket has no cost contribution, so
+On the ticket monitor control a goodwill ticket shows "Kulanzpaket" in place of the ticket number, and the
+monitor itself shows the same word (`TicketScreenComponent.valueSizeClass` renders a word smaller than a
+number so it fits). It has no cost contribution, so
 `TicketScreenControlComponent` shows a single "Weiter (Kulanzpaket)" button (`goodwill-next-button`,
 Enter) instead of paid / not paid / partially paid, and ignores the N/T shortcuts.
 

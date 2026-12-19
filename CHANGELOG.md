@@ -3,6 +3,9 @@
 Diese Datei dokumentiert die nennenswerten Änderungen an Tafel Admin auf Deutsch, kurz und knapp gehalten. Jede neue Funktion oder Korrektur, die für Anwender:innen sichtbar ist, ergänzt hier einen Eintrag unter `## [Unreleased]`. Die Release-Pipeline übernimmt neu hinzugekommene Zeilen automatisch in die Release-Notes auf GitHub (siehe `release.yml` und CLAUDE.md, Abschnitt "Changelog").
 Jeder Eintrag ist eine einzelne, nicht umgebrochene Zeile, die mit `- ` beginnt - die Release-Pipeline erkennt einen neuen Changelog-Eintrag genau daran.
 ## [Unreleased]
+- Anmeldung → Kulanzpaket: Ein Kulanzpaket bekommt keine Ticket-Nummer mehr; Kulanzpakete werden ganz am Ende nach allen Tickets in der Reihenfolge der Ausgabe aufgerufen (Ticket-Monitor zeigt "Kulanzpaket") und stehen am Ende der Kundenliste; bereits ausgegebene Kulanzpakete verlieren ihre Ticket-Nummer, und die Kulanzpakete-Liste zeigt keine Ticket-Nummer mehr.
+
+## [1.38.0] - 2026-12-18
 - Auswertungen → Kulanzpakete: Neue Schaltfläche "Datenschutzerklärung (Kulanzpaket)" erstellt ein Informationsblatt zum Ausdrucken und Mitgeben an Personen, die ein Kulanzpaket bekommen; der Dialog "Kulanzpaket ausgeben" erinnert daran.
 
 ## [1.37.0] - 2026-12-18

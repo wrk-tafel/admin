@@ -42,7 +42,7 @@ internal class TicketScreenSseTopicTest {
         topic.subscribe(emitter, null)
 
         verify { sseOutboxService.sendEvent(emitter, lastShown, "ticket-screen") }
-        verify(exactly = 0) { service.getCurrentTicketNumberValue() }
+        verify(exactly = 0) { service.getCurrentTicketScreenTicket() }
     }
 
     @Test
@@ -56,8 +56,7 @@ internal class TicketScreenSseTopicTest {
                 after = any(),
             )
         } returns null
-        every { service.hasCurrentDistribution() } returns true
-        every { service.getCurrentTicketNumberValue() } returns 50
+        every { service.getCurrentTicketScreenTicket() } returns TicketScreenTicketResponse(ticketNumber = 50, householdId = 100, pendingCostContribution = null)
 
         val emitter = mockk<SseEmitter>(relaxed = true)
         topic.subscribe(emitter, null)
@@ -93,7 +92,7 @@ internal class TicketScreenSseTopicTest {
                 after = any(),
             )
         } returns null
-        every { service.hasCurrentDistribution() } returns false
+        every { service.getCurrentTicketScreenTicket() } returns TicketScreenTicketResponse(ticketNumber = null, householdId = null, pendingCostContribution = null)
 
         val emitter = mockk<SseEmitter>(relaxed = true)
         topic.subscribe(emitter, null)
@@ -116,5 +115,28 @@ internal class TicketScreenSseTopicTest {
                 eventName = "ticket-screen",
             )
         }
+    }
+
+    @Test
+    fun `a freshly connected monitor shows a goodwill package as Kulanzpaket`() {
+        every {
+            sseOutboxService.findLatestEvent(
+                notificationName = TICKET_SCREEN_SHOW_VALUE_NOTIFICATION_NAME,
+                resultType = TicketScreenShowTextRequest::class.java,
+                after = any(),
+            )
+        } returns null
+        every { service.getCurrentTicketScreenTicket() } returns TicketScreenTicketResponse(
+            ticketNumber = null,
+            householdId = null,
+            pendingCostContribution = null,
+            goodwill = true,
+            goodwillPersonCount = 2,
+        )
+
+        val emitter = mockk<SseEmitter>(relaxed = true)
+        topic.subscribe(emitter, null)
+
+        verify { sseOutboxService.sendEvent(emitter, TicketScreenShowTextRequest(text = "Ticket", value = "Kulanzpaket"), "ticket-screen") }
     }
 }

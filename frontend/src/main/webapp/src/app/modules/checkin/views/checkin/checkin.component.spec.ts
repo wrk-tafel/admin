@@ -9,9 +9,12 @@ import {EMPTY, of, throwError} from 'rxjs';
 import dayjs from 'dayjs';
 import {CustomerNoteApiService, CustomerNotesResponse} from '../../../../api/customer-note-api.service';
 import {Router} from '@angular/router';
-import {DistributionApiService, DistributionItem, GoodwillTicketRequest} from '../../../../api/distribution-api.service';
+import {DistributionApiService, DistributionItem} from '../../../../api/distribution-api.service';
 import {MatDialog} from '@angular/material/dialog';
-import {GoodwillTicketDialogComponent} from '../../components/goodwill-ticket-dialog/goodwill-ticket-dialog.component';
+import {
+    GoodwillTicketDialogComponent,
+    GoodwillTicketHandout
+} from '../../components/goodwill-ticket-dialog/goodwill-ticket-dialog.component';
 import {FormsModule} from '@angular/forms';
 import {signal} from '@angular/core';
 import {DistributionTicketApiService} from '../../../../api/distribution-ticket-api.service';
@@ -45,7 +48,7 @@ describe('CheckinComponent', () => {
     let toastr: MockedObject<TafelToastrService>;
     let snackBarOnAction: Subject<void>;
     let dialog: MockedObject<MatDialog>;
-    let dialogAfterClosed: Subject<GoodwillTicketRequest | undefined>;
+    let dialogAfterClosed: Subject<GoodwillTicketHandout | undefined>;
 
     beforeEach(() => {
         const customerApiServiceSpy = {
@@ -74,7 +77,7 @@ describe('CheckinComponent', () => {
             assignCustomer: vi.fn().mockName('DistributionApiService.assignCustomer'),
             deleteGoodwillTicket: vi.fn().mockName('DistributionApiService.deleteGoodwillTicket')
         };
-        dialogAfterClosed = new Subject<GoodwillTicketRequest | undefined>();
+        dialogAfterClosed = new Subject<GoodwillTicketHandout | undefined>();
         const dialogSpy = {
             open: vi.fn().mockName('MatDialog.open').mockReturnValue({afterClosed: () => dialogAfterClosed})
         };
@@ -964,13 +967,15 @@ describe('CheckinComponent', () => {
         component.customerNotes.set([]);
 
         component.openGoodwillTicketDialog();
-        const request = {ticketNumber: 12, personCount: 3, infantCount: 1, firstname: 'Max', lastname: 'Muster', birthDate: '1990-05-01'};
-        dialogAfterClosed.next(request);
+        dialogAfterClosed.next({id: 42, personCount: 3});
+        fixture.detectChanges();
 
         expect(dialog.open).toHaveBeenCalledWith(GoodwillTicketDialogComponent);
-        expect(component.lastAcceptedCheckin()).toEqual({ticketNumber: 12});
+        expect(component.lastAcceptedCheckin()).toEqual({goodwillId: 42, personCount: 3});
         expect(toastr.success).toHaveBeenCalledWith(
-            'Kulanzpaket → Ticket 12 ausgegeben.', undefined, {action: 'Rückgängig', durationMs: 8000});
+            'Kulanzpaket (3 Personen) ausgegeben - wird am Ende aufgerufen.', undefined, {action: 'Rückgängig', durationMs: 8000});
+        expect((fixture.nativeElement as HTMLElement).querySelector('[testid="lastAcceptedCheckin"]')?.textContent)
+            .toContain('Kulanzpaket (3 Personen) → wird am Ende aufgerufen');
     });
 
     it('a cancelled goodwill dialog leaves the last check-in alone', () => {
@@ -984,19 +989,19 @@ describe('CheckinComponent', () => {
         expect(toastr.success).not.toHaveBeenCalled();
     });
 
-    it('undoLastCheckin takes back a goodwill package by its ticket number', () => {
+    it('undoLastCheckin takes back a goodwill package by its id', () => {
         const fixture = TestBed.createComponent(CheckinComponent);
         const component = fixture.componentInstance;
         component.customerNotes.set([]);
-        component.lastAcceptedCheckin.set({ticketNumber: 12});
+        component.lastAcceptedCheckin.set({goodwillId: 42, personCount: 1});
         distributionApiService.deleteGoodwillTicket.mockReturnValue(of(undefined));
 
         component.undoLastCheckin();
 
-        expect(distributionApiService.deleteGoodwillTicket).toHaveBeenCalledWith(12);
+        expect(distributionApiService.deleteGoodwillTicket).toHaveBeenCalledWith(42);
         expect(distributionTicketApiService.deleteCurrentTicketOfCustomer).not.toHaveBeenCalled();
         expect(component.lastAcceptedCheckin()).toBeUndefined();
-        expect(toastr.success).toHaveBeenCalledWith('Kulanzpaket mit Ticket 12 wurde rückgängig gemacht.');
+        expect(toastr.success).toHaveBeenCalledWith('Kulanzpaket (1 Person) wurde rückgängig gemacht.');
     });
 
     // A double click or a held Enter key used to send a burst of deletes (issue #3873).

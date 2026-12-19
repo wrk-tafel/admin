@@ -322,10 +322,6 @@ export class CustomerSearchComponent {
     }
     this.distributionTicketApiService.getHouseholdForTicketNumber(ticketNumber, expectedErrorContext(404)).subscribe({
       next: (response) => {
-        if (response.householdId === null) {
-          this.toastr.warning(`Ticket ${ticketNumber} ist ein Kulanzpaket ohne Kundennummer.`);
-          return;
-        }
         this.navigateToCustomerDetail(response.householdId);
       },
       error: (error: HttpErrorResponse) => {

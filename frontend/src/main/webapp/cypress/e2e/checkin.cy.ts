@@ -399,7 +399,8 @@ describe('CheckIn', () => {
     cy.byTestId('goodwill-ticket-dialog').should('be.visible');
     cy.checkDialogAccessibility();
 
-    cy.byTestId('goodwillTicketNumberInput').type('20');
+    // a goodwill package gets no ticket number - it is called after every numbered ticket
+    cy.byTestId('goodwillTicketNumberInput').should('not.exist');
     cy.byTestId('goodwillPersonCountInput').clear().type('3');
     // without a name there is nothing to recognise the person by next time
     cy.byTestId('okButton').should('be.disabled');
@@ -413,34 +414,11 @@ describe('CheckIn', () => {
     cy.byTestId('goodwillInfantCountInput').clear().type('1');
     cy.byTestId('okButton').click();
 
-    cy.get('.toast-message').should('be.visible').should('contain.text', 'Kulanzpaket → Ticket 20 ausgegeben.');
-    cy.byTestId('lastAcceptedCheckin').should('be.visible').should('contain.text', 'Kulanzpaket → Ticket 20');
-
-    // the ticket number is taken now - a customer can't get it as well
-    searchCustomer(100);
-    assignTicket(20);
-    cy.get('.toast-message').should('be.visible').should('contain.text', 'Ticketnummer 20 bereits vergeben!');
-    cy.byTestId('cancelButton').click();
-
-    // nor can another goodwill package: the dialog stays open and says so at the field
-    cy.byTestId('goodwillTicketButton').click();
-    cy.byTestId('goodwillFirstnameInput').type('Otto');
-    cy.byTestId('goodwillLastnameInput').type(`Kulanz${Date.now()}`);
-    cy.byTestId('goodwillBirthDateInput').type('05.06.1975');
-    cy.byTestId('goodwillTicketNumberInput').type('20');
-    cy.byTestId('okButton').click();
-    cy.byTestId('goodwillTicketNumberError').should('be.visible').should('contain.text', 'Ticketnummer 20 bereits vergeben!');
-    cy.byTestId('goodwillTicketNumberInput').should('have.attr', 'aria-invalid', 'true');
-    cy.byTestId('goodwillFirstnameInput').should('have.value', 'Otto');
-    cy.byTestId('okButton').should('be.disabled');
-    cy.checkDialogAccessibility();
-    cy.byTestId('goodwillTicketNumberInput').clear().type('23');
-    cy.byTestId('goodwillTicketNumberError').should('not.exist');
-    cy.byTestId('okButton').should('be.enabled');
-    cy.byTestId('cancelButton').click();
+    cy.get('.toast-message').should('be.visible').should('contain.text', 'Kulanzpaket (3 Personen) ausgegeben - wird am Ende aufgerufen.');
+    cy.byTestId('lastAcceptedCheckin').should('be.visible').should('contain.text', 'Kulanzpaket (3 Personen) → wird am Ende aufgerufen');
 
     cy.byTestId('undoLastCheckinButton').click();
-    cy.get('.toast-message').should('be.visible').should('contain.text', 'Kulanzpaket mit Ticket 20 wurde rückgängig gemacht.');
+    cy.get('.toast-message').should('be.visible').should('contain.text', 'Kulanzpaket (3 Personen) wurde rückgängig gemacht.');
     assertDashboardCustomerCount(0);
   });
 
@@ -449,10 +427,9 @@ describe('CheckIn', () => {
     cy.byTestId('goodwillFirstnameInput').type('Max');
     cy.byTestId('goodwillLastnameInput').type(`Kulanz${Date.now()}`);
     cy.byTestId('goodwillBirthDateInput').type('03.02.1980');
-    cy.byTestId('goodwillTicketNumberInput').type('21');
     cy.byTestId('goodwillPersonCountInput').clear().type('3');
     cy.byTestId('okButton').click();
-    cy.get('.toast-message').should('be.visible').should('contain.text', 'Kulanzpaket → Ticket 21 ausgegeben.');
+    cy.get('.toast-message').should('be.visible').should('contain.text', 'Kulanzpaket (3 Personen) ausgegeben');
 
     assertDashboardCustomerCount(1);
     assertDashboardPersonCount(3);
@@ -485,9 +462,8 @@ describe('CheckIn', () => {
     cy.byTestId('goodwillLastnameInput').type(lastname);
     cy.byTestId('goodwillBirthDateInput').type('03.02.1980');
     cy.byTestId('goodwillHistoryNone').should('be.visible');
-    cy.byTestId('goodwillTicketNumberInput').type('22');
     cy.byTestId('okButton').click();
-    cy.get('.toast-message').should('be.visible').should('contain.text', 'Kulanzpaket → Ticket 22 ausgegeben.');
+    cy.get('.toast-message').should('be.visible').should('contain.text', 'Kulanzpaket (1 Person) ausgegeben');
 
     // the same person again, the first name spelled differently
     cy.byTestId('goodwillTicketButton').click();
@@ -495,7 +471,7 @@ describe('CheckIn', () => {
     cy.byTestId('goodwillLastnameInput').type(lastname.toUpperCase());
     cy.byTestId('goodwillBirthDateInput').type('03.02.1980');
     cy.byTestId('goodwillHistory').should('be.visible').should('contain.text', 'Bereits 1 Kulanzpaket erhalten');
-    cy.byTestId('goodwillHistoryItem').should('have.length', 1).should('contain.text', 'Ticket 22');
+    cy.byTestId('goodwillHistoryItem').should('have.length', 1).should('contain.text', '1 Person');
     cy.byTestId('goodwillHistoryMatch').should('contain.text', 'ähnlicher Name');
     cy.checkDialogAccessibility();
     cy.byTestId('cancelButton').click();

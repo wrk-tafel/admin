@@ -114,9 +114,8 @@ class DistributionController(
     @TafelActiveDistributionRequired
     fun assignGoodwillTicket(
         @Valid @RequestBody goodwillTicketRequest: GoodwillTicketRequest,
-    ): ResponseEntity<Unit> {
-        service.assignGoodwillTicket(
-            ticketNumber = goodwillTicketRequest.ticketNumber,
+    ): ResponseEntity<GoodwillTicketResponse> {
+        val id = service.assignGoodwillTicket(
             personCount = goodwillTicketRequest.personCount,
             infantCount = goodwillTicketRequest.infantCount,
             recipient = GoodwillRecipient(
@@ -126,7 +125,7 @@ class DistributionController(
             ),
         )
 
-        return ResponseEntity.status(HttpStatus.CREATED).build()
+        return ResponseEntity.status(HttpStatus.CREATED).body(GoodwillTicketResponse(id = id))
     }
 
     /**
@@ -175,13 +174,14 @@ class DistributionController(
             .body(InputStreamResource(ByteArrayInputStream(bytes)))
     }
 
-    @DeleteMapping("/goodwill-tickets/{ticketNumber}")
+    /** [id] is the one [assignGoodwillTicket] answered with - a goodwill package has no ticket number. */
+    @DeleteMapping("/goodwill-tickets/{id}")
     @PreAuthorize("hasAuthority('CHECKIN')")
     @TafelActiveDistributionRequired
     fun deleteGoodwillTicket(
-        @PathVariable ticketNumber: Int,
+        @PathVariable id: Long,
     ): ResponseEntity<Unit> {
-        service.deleteGoodwillTicket(ticketNumber)
+        service.deleteGoodwillTicket(id)
         return ResponseEntity.noContent().build()
     }
 

@@ -1,4 +1,4 @@
-import {Component, computed, ElementRef, inject, signal, viewChild} from '@angular/core';
+import {Component, computed, inject, signal} from '@angular/core';
 import {HttpErrorResponse} from '@angular/common/http';
 import {rxResource} from '@angular/core/rxjs-interop';
 import {MatDialogRef} from '@angular/material/dialog';
@@ -7,7 +7,6 @@ import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatInputModule} from '@angular/material/input';
 import {MatDatepicker, MatDatepickerInput, MatDatepickerToggle} from '@angular/material/datepicker';
 import {FormsModule} from '@angular/forms';
-import {ErrorStateMatcher} from '@angular/material/core';
 import {switchMap, timer} from 'rxjs';
 import dayjs from 'dayjs';
 import {TafelDialogComponent} from '../../../../common/components/tafel-dialog/tafel-dialog.component';
@@ -23,17 +22,23 @@ import {
 import {provideTafelDateAdapter} from '../../../../common/date/tafel-date-adapter';
 import {formatIsoDate} from '../../../../common/date/date-values';
 import {extractErrorMessage} from '../../../../common/api/problem-detail';
-import {expectedErrorContext} from '../../../../common/http/suppress-client-log-record.token';
 import {TafelToastrService} from '../../../../common/components/tafel-toastr/tafel-toastr.service';
 
 /** How long typing has to pause before the earlier packages of the name are looked up. */
 export const RECIPIENT_LOOKUP_DEBOUNCE_MS = 400;
 
+/** What the dialog closes with once a goodwill package was handed out. */
+export interface GoodwillTicketHandout {
+  /** What takes the package back again - it has no ticket number. */
+  id: number;
+  personCount: number;
+}
+
 /**
- * Asks for what a goodwill package ("Kulanzpaket") needs - who receives it, a ticket number and how
- * many persons it is for - and hands it out. It closes with the {@link GoodwillTicketRequest} that was
- * handed out, or with nothing when cancelled; a failed request leaves it open with everything entered,
- * and a ticket number that is already taken is reported at its field. As soon as name and birth date
+ * Asks for what a goodwill package ("Kulanzpaket") needs - who receives it and how many persons it is
+ * for - and hands it out. It gets no ticket number: goodwill packages are called after every numbered
+ * ticket. The dialog closes with the {@link GoodwillTicketHandout}, or with nothing when cancelled; a
+ * failed request leaves it open with everything entered. As soon as name and birth date
  * are entered it shows the earlier packages that person already got - also under a similar name or
  * another birth date, which the backend matches like the household duplicate check - so the desk can
  * tell whether "I was here before" is true. It also shows the registered customers this person may be:
@@ -52,22 +57,17 @@ export const RECIPIENT_LOOKUP_DEBOUNCE_MS = 400;
   templateUrl: 'goodwill-ticket-dialog.component.html',
 })
 export class GoodwillTicketDialogComponent {
-  readonly dialogRef = inject(MatDialogRef<GoodwillTicketDialogComponent, GoodwillTicketRequest>);
+  readonly dialogRef = inject(MatDialogRef<GoodwillTicketDialogComponent, GoodwillTicketHandout>);
   private readonly distributionApiService = inject(DistributionApiService);
   private readonly toastr = inject(TafelToastrService);
-  private readonly ticketNumberInput = viewChild<ElementRef<HTMLInputElement>>('ticketNumberInput');
 
   firstname = signal('');
   lastname = signal('');
   birthDate = signal<Date | null>(null);
-  ticketNumber = signal<number | null>(null);
   personCount = signal<number | null>(1);
   infantCount = signal<number | null>(0);
 
   readonly submitting = signal(false);
-  /** Why the backend refused the ticket number (it is taken) - until another one is entered. */
-  readonly ticketNumberError = signal<string | undefined>(undefined);
-  readonly ticketNumberErrorMatcher: ErrorStateMatcher = {isErrorState: () => this.ticketNumberError() !== undefined};
 
   readonly maxBirthDate = new Date();
 
@@ -106,11 +106,9 @@ export class GoodwillTicketDialogComponent {
   }
 
   readonly valid = computed(() => {
-    const ticketNumber = this.ticketNumber();
     const personCount = this.personCount();
     const infantCount = this.infantCount();
     return this.recipient() !== undefined &&
-      isWholeNumber(ticketNumber) && ticketNumber > 0 &&
       isWholeNumber(personCount) && personCount > 0 && personCount <= 99 &&
       isWholeNumber(infantCount) && infantCount >= 0 &&
       !this.tooManyInfants();
@@ -126,34 +124,23 @@ export class GoodwillTicketDialogComponent {
     return dayjs(isoDate).format('DD.MM.YYYY');
   }
 
-  changeTicketNumber(ticketNumber: number | null) {
-    this.ticketNumber.set(ticketNumber);
-    this.ticketNumberError.set(undefined);
-  }
-
   confirm() {
     const recipient = this.recipient();
-    if (!this.valid() || !recipient || this.submitting() || this.ticketNumberError()) {
+    if (!this.valid() || !recipient || this.submitting()) {
       return;
     }
     const request: GoodwillTicketRequest = {
-      ticketNumber: this.ticketNumber()!,
       personCount: this.personCount()!,
       infantCount: this.infantCount()!,
       ...recipient
     };
 
     this.setSubmitting(true);
-    this.distributionApiService.assignGoodwillTicket(request, expectedErrorContext(409)).subscribe({
-      next: () => this.dialogRef.close(request),
+    this.distributionApiService.assignGoodwillTicket(request).subscribe({
+      next: response => this.dialogRef.close({id: response.id, personCount: request.personCount}),
       error: (error: HttpErrorResponse) => {
         this.setSubmitting(false);
-        if (error.status === 409) {
-          this.ticketNumberError.set(extractErrorMessage(error));
-          this.ticketNumberInput()?.nativeElement.select();
-        } else {
-          this.toastr.error(extractErrorMessage(error), 'Kulanzpaket konnte nicht ausgegeben werden!');
-        }
+        this.toastr.error(extractErrorMessage(error), 'Kulanzpaket konnte nicht ausgegeben werden!');
       }
     });
   }

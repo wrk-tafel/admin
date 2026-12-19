@@ -8,16 +8,16 @@ describe('Goodwill packages (Kulanzpakete)', () => {
     cy.loginDefault();
   });
 
-  function handOutGoodwillPackage(ticketNumber: number, lastname: string) {
+  function handOutGoodwillPackage(lastname: string) {
     cy.request('POST', '/api/distributions/goodwill-tickets', {
-      ticketNumber, personCount: 3, infantCount: 1, firstname: 'Jürgen', lastname, birthDate: '1980-02-03'
+      personCount: 3, infantCount: 1, firstname: 'Jürgen', lastname, birthDate: '1980-02-03'
     });
   }
 
   it('lists a handed-out goodwill package and finds it by its name, accents and case aside', () => {
     const lastname = `Groß${Date.now()}`;
     cy.createDistribution();
-    handOutGoodwillPackage(1, lastname);
+    handOutGoodwillPackage(lastname);
     cy.closeDistribution();
 
     cy.visit('/anmeldung/kulanzpakete');
@@ -25,7 +25,6 @@ describe('Goodwill packages (Kulanzpakete)', () => {
 
     cy.byTestId('goodwill-row').should('have.length', 1);
     cy.byTestId('goodwill-name-0').should('contain.text', `Jürgen ${lastname}`);
-    cy.byTestId('goodwill-ticket-0').should('have.text', '1');
     cy.byTestId('goodwill-birthdate-0').should('contain.text', '03.02.1980');
     cy.byTestId('goodwill-persons-0').should('contain.text', '3 (davon 1 unter 3 Jahren)');
     cy.checkAccessibility(MAIN_CONTENT);
@@ -58,13 +57,13 @@ describe('Goodwill packages (Kulanzpakete)', () => {
       const lastname = `Handy${Date.now()}`;
       cy.viewport(PHONE_VIEWPORT);
       cy.createDistribution();
-      handOutGoodwillPackage(2, lastname);
+      handOutGoodwillPackage(lastname);
       cy.closeDistribution();
 
       cy.visit('/anmeldung/kulanzpakete');
       cy.byTestId('goodwill-search-input').type(lastname);
 
-      cy.byTestId('goodwill-card').should('have.length', 1).should('contain.text', lastname).should('contain.text', 'Ticket 2');
+      cy.byTestId('goodwill-card').should('have.length', 1).should('contain.text', lastname);
       cy.checkAccessibility(MAIN_CONTENT);
     });
   });

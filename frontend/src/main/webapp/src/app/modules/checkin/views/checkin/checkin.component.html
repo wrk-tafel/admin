@@ -60,7 +60,11 @@
     @if (lastAcceptedCheckin(); as last) {
       <div class="flex flex-wrap items-center gap-3 text-sm mt-2 px-3 py-1 rounded border"
            style="border-color: var(--tafel-border-color);" testid="lastAcceptedCheckin">
-        <span>Zuletzt angenommen: {{ last.customerId === undefined ? 'Kulanzpaket' : 'Kunde Nr. ' + last.customerId }} → Ticket {{ last.ticketNumber }}</span>
+        @if (last.goodwillId !== undefined) {
+          <span>Zuletzt angenommen: Kulanzpaket ({{ personsLabel(last.personCount) }}) → wird am Ende aufgerufen</span>
+        } @else {
+          <span>Zuletzt angenommen: Kunde Nr. {{ last.customerId }} → Ticket {{ last.ticketNumber }}</span>
+        }
         <button matButton [disabled]="deletingTicket()" (click)="undoLastCheckin()" testid="undoLastCheckinButton">
           <mat-icon svgIcon="restart_alt"></mat-icon>
           Rückgängig

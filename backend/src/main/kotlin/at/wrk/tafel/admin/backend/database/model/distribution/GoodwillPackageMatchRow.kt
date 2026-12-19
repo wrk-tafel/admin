@@ -6,7 +6,6 @@ import java.time.LocalDateTime
 /** One earlier goodwill package found by [DistributionHouseholdRepository.findGoodwillPackagesOfRecipient]. */
 interface GoodwillPackageMatchRow {
     val distributionStartedAt: LocalDateTime
-    val ticketNumber: Int
     val firstname: String?
     val lastname: String?
     val birthDate: LocalDate?
