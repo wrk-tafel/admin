@@ -377,7 +377,7 @@ data class HouseholdAttendance(
     val distributionId: Long,
     val distributionStartedAt: LocalDateTime,
     val distributionEndedAt: LocalDateTime?,
-    val ticketNumber: Int,
+    val ticketNumber: Int?,
     val processed: Boolean,
     val costContributionPaid: Boolean,
     val costContributionPaidAmount: BigDecimal? = null,

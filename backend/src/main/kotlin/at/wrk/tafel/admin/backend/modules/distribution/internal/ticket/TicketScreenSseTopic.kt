@@ -48,7 +48,7 @@ class TicketScreenSseTopic(
             return lastShown
         }
 
-        val currentTicketNumber = if (service.hasCurrentDistribution()) service.getCurrentTicketNumberValue() else null
-        return TicketScreenShowTextRequest(TICKET_SCREEN_TITLE, currentTicketNumber?.toString())
+        val current = service.getCurrentTicketScreenTicket()
+        return TicketScreenShowTextRequest(TICKET_SCREEN_TITLE, DistributionTicketScreenController.monitorValue(current.ticketNumber, current.goodwill))
     }
 }

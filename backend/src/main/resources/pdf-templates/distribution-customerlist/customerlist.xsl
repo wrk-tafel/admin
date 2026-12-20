@@ -28,10 +28,13 @@
                             <xsl:with-param name="logoBytes" select="logoBytes"/>
                             <xsl:with-param name="logoWidth" select="'3.2cm'"/>
                         </xsl:call-template>
-                        <xsl:if test="halftimeTicketNumber">
+                        <xsl:if test="households/households[halftime = 'true']">
                             <fo:block background-color="{$tafelAccentTint}" padding="3mm" space-after="5mm">
                                 <fo:block font-weight="bold" color="{$tafelInk}" space-after="2mm">
-                                    Halbzeit – nach Ticketnummer: <xsl:value-of select="halftimeTicketNumber"/>
+                                    <xsl:choose>
+                                        <xsl:when test="halftimeTicketNumber">Halbzeit – nach Ticketnummer: <xsl:value-of select="halftimeTicketNumber"/></xsl:when>
+                                        <xsl:otherwise>Halbzeit – bei den Kulanzpaketen</xsl:otherwise>
+                                    </xsl:choose>
                                 </fo:block>
                                 <fo:table table-layout="fixed" width="100%">
                                     <fo:table-column column-width="50%"/>
@@ -87,7 +90,12 @@
                                 <fo:table-row border-bottom="0.25mm solid {$tafelHairline}">
                                     <fo:table-cell text-align="center" display-align="center" padding="2mm">
                                         <fo:block>
-                                            <xsl:value-of select="ticketNumber"/>
+                                            <xsl:choose>
+                                                <xsl:when test="goodwill = 'true'">–</xsl:when>
+                                                <xsl:otherwise>
+                                                    <xsl:value-of select="ticketNumber"/>
+                                                </xsl:otherwise>
+                                            </xsl:choose>
                                         </fo:block>
                                     </fo:table-cell>
                                     <fo:table-cell text-align="center" display-align="center" padding="2mm">
@@ -111,7 +119,7 @@
                                         </fo:block>
                                     </fo:table-cell>
                                 </fo:table-row>
-                                <xsl:if test="ticketNumber = ../../halftimeTicketNumber">
+                                <xsl:if test="halftime = 'true'">
                                     <fo:table-row background-color="{$tafelAccentTint}">
                                         <fo:table-cell number-columns-spanned="4" font-weight="bold" color="{$tafelInk}"
                                                        display-align="center" text-align="center" padding="2mm" font-size="14pt">

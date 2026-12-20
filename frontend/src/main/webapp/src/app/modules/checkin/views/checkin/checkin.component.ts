@@ -99,6 +99,7 @@ export class CheckinComponent {
   ticketNumber = signal<number | undefined>(undefined);
   ticketNumberEdit = signal<boolean | undefined>(false);
   lastAcceptedCheckin = signal<LastAcceptedCheckin | undefined>(undefined);
+  readonly personsLabel = personsLabel;
   /**
    * A delete-ticket request (delete or undo) is on its way. Both buttons stay disabled until it is
    * answered, so a double click or a held Enter key sends one request rather than a burst of them.
@@ -382,16 +383,17 @@ export class CheckinComponent {
   /**
    * A goodwill package ("Kulanzpaket") for persons without a customer number. It takes the place of a
    * check-in of its own, so it shows up as the last accepted one and can be undone the same way. The
-   * dialog hands it out itself and only closes with a request once that succeeded.
+   * dialog hands it out itself and only closes with the package once that succeeded. It has no ticket
+   * number: goodwill packages are called after every numbered ticket.
    */
   openGoodwillTicketDialog() {
-    this.dialog.open(GoodwillTicketDialogComponent).afterClosed().subscribe(request => {
-      if (!request) {
+    this.dialog.open(GoodwillTicketDialogComponent).afterClosed().subscribe(handout => {
+      if (!handout) {
         return;
       }
-      this.lastAcceptedCheckin.set({ticketNumber: request.ticketNumber});
+      this.lastAcceptedCheckin.set({goodwillId: handout.id, personCount: handout.personCount});
       const snackBarRef = this.toastr.success(
-        `Kulanzpaket → Ticket ${request.ticketNumber} ausgegeben.`,
+        `Kulanzpaket (${personsLabel(handout.personCount)}) ausgegeben - wird am Ende aufgerufen.`,
         undefined,
         {action: 'Rückgängig', durationMs: 8000}
       );
@@ -414,16 +416,16 @@ export class CheckinComponent {
     }
 
     this.deletingTicket.set(true);
-    const delete$ = last.customerId === undefined
-      ? this.distributionApiService.deleteGoodwillTicket(last.ticketNumber)
+    const delete$ = last.goodwillId !== undefined
+      ? this.distributionApiService.deleteGoodwillTicket(last.goodwillId)
       : this.distributionTicketApiService.deleteCurrentTicketOfCustomer(last.customerId);
     delete$
       .pipe(finalize(() => this.deletingTicket.set(false)))
       .subscribe({
         next: () => {
           this.lastAcceptedCheckin.set(undefined);
-          this.toastr.success(last.customerId === undefined
-            ? `Kulanzpaket mit Ticket ${last.ticketNumber} wurde rückgängig gemacht.`
+          this.toastr.success(last.goodwillId !== undefined
+            ? `Kulanzpaket (${personsLabel(last.personCount)}) wurde rückgängig gemacht.`
             : `Ticket ${last.ticketNumber} von Kunde Nr. ${last.customerId} wurde rückgängig gemacht.`);
         },
         // the interceptor already toasted and recorded the failure
@@ -451,8 +453,12 @@ export interface ScanResult {
   value: number;
 }
 
-export interface LastAcceptedCheckin {
-  /** Absent for a goodwill package ("Kulanzpaket"), which has no customer behind it. */
-  customerId?: number;
-  ticketNumber: number;
+/** A customer's ticket, or a goodwill package ("Kulanzpaket"), which has neither a customer nor a ticket number. */
+export type LastAcceptedCheckin =
+  | { customerId: number; ticketNumber: number; goodwillId?: undefined }
+  | { goodwillId: number; personCount: number; customerId?: undefined };
+
+/** "1 Person", "3 Personen". */
+export function personsLabel(count: number): string {
+  return `${count} ${count === 1 ? 'Person' : 'Personen'}`;
 }

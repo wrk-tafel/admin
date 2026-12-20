@@ -14,7 +14,9 @@ import java.time.LocalDate
 /**
  * One ticket of a distribution. Usually it belongs to a [household]; a goodwill package
  * ("Kulanzpaket", [goodwill]) belongs to none and records the persons it is for and who received it
- * (`ck_distributions_households_goodwill` enforces exactly one of the two shapes). The recipient's
+ * (`ck_distributions_households_goodwill` enforces exactly one of the two shapes). A goodwill package
+ * has no [ticketNumber]: it is called after every numbered ticket, in the order of its [id]
+ * (`ck_distributions_households_ticket_number`). The recipient's
  * name is cleared by `GoodwillRecipientRetentionService` once the distribution is old enough, so it is
  * nullable even on a goodwill package.
  */
@@ -28,8 +30,9 @@ class DistributionHouseholdEntity(
     @ManyToOne
     @JoinColumn(name = "household_id")
     var household: HouseholdEntity?,
+    /** `null` exactly for a goodwill package. */
     @Column(name = "ticket_number")
-    var ticketNumber: Int,
+    var ticketNumber: Int?,
     @Column(name = "processed")
     var processed: Boolean = false,
     @Column(name = "cost_contribution_paid")

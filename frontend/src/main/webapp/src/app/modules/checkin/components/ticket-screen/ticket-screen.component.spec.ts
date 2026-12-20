@@ -55,6 +55,14 @@ describe('TicketScreenComponent', () => {
         expect(component.value()).toBe(testData.value);
     });
 
+    it('shows a number large and a word such as "Kulanzpaket" smaller, so it fits', () => {
+        sseService.topic.mockReturnValue(of({text: 'Ticket', value: '123'} as TicketScreenText));
+        expect(createFixture().componentInstance.valueSizeClass()).toBe('text-[48cqmin]');
+
+        sseService.topic.mockReturnValue(of({text: 'Ticket', value: 'Kulanzpaket'} as TicketScreenText));
+        expect(createFixture().componentInstance.valueSizeClass()).toBe('text-[14cqmin]');
+    });
+
     it('connected reflects the connection-state callback passed to SseService', () => {
         sseService.topic.mockReturnValue(of({} as TicketScreenText));
 

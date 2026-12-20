@@ -27,9 +27,33 @@ interface DistributionHouseholdRepository : JpaRepository<DistributionHouseholdE
     /** @param householdId the business number (`HouseholdEntity.householdId`), not the primary key. */
     fun findByDistributionIdAndHouseholdHouseholdId(distributionId: Long, householdId: Long): DistributionHouseholdEntity?
 
-    fun findFirstByDistributionIdAndProcessedFalseOrderByTicketNumberAsc(distributionId: Long): DistributionHouseholdEntity?
+    /**
+     * The ticket to call next: the lowest unprocessed ticket number, and once those are through the
+     * goodwill packages (no ticket number) in the order they were handed out.
+     */
+    @Query(
+        """
+            select dh from DistributionHousehold dh
+            where dh.distribution.id = :distributionId and dh.processed = false
+            order by dh.ticketNumber asc nulls last, dh.id asc
+            limit 1
+        """,
+    )
+    fun findNextUnprocessed(@Param("distributionId") distributionId: Long): DistributionHouseholdEntity?
 
-    fun findFirstByDistributionIdAndProcessedTrueOrderByTicketNumberDesc(distributionId: Long): DistributionHouseholdEntity?
+    /** The reverse of [findNextUnprocessed] over the processed tickets - what "Ticket zurück" reopens. */
+    @Query(
+        """
+            select dh from DistributionHousehold dh
+            where dh.distribution.id = :distributionId and dh.processed = true
+            order by dh.ticketNumber desc nulls first, dh.id desc
+            limit 1
+        """,
+    )
+    fun findLastProcessed(@Param("distributionId") distributionId: Long): DistributionHouseholdEntity?
+
+    /** @param id the row's primary key - a goodwill package has no ticket number to find it by. */
+    fun findByIdAndDistributionId(id: Long, distributionId: Long): DistributionHouseholdEntity?
 
     fun countByDistributionIdAndProcessedTrue(distributionId: Long): Int
 
@@ -116,7 +140,7 @@ interface DistributionHouseholdRepository : JpaRepository<DistributionHouseholdE
      */
     @Query(
         value = """
-            select d.started_at as distributionStartedAt, dh.ticket_number as ticketNumber,
+            select d.started_at as distributionStartedAt,
                    dh.goodwill_firstname as firstname, dh.goodwill_lastname as lastname,
                    dh.goodwill_birth_date as birthDate, dh.goodwill_person_count as personCount,
                    household_duplicate_name_key(dh.goodwill_firstname, dh.goodwill_lastname)
@@ -137,7 +161,7 @@ interface DistributionHouseholdRepository : JpaRepository<DistributionHouseholdE
                   or household_duplicate_name_key(dh.goodwill_firstname, dh.goodwill_lastname)
                       = household_duplicate_name_key(cast(:firstname as text), cast(:lastname as text))
               )
-            order by d.started_at desc, dh.ticket_number desc
+            order by d.started_at desc, dh.id desc
         """,
         nativeQuery = true,
     )
@@ -155,7 +179,7 @@ interface DistributionHouseholdRepository : JpaRepository<DistributionHouseholdE
      */
     @Query(
         value = LIST_GOODWILL_PACKAGES_SELECT + LIST_GOODWILL_PACKAGES_WHERE +
-            " order by d.started_at desc, dh.ticket_number asc",
+            " order by d.started_at desc, dh.id asc",
         countQuery = "select count(*) from distributions_households dh join distributions d on d.id = dh.distribution_id " +
             LIST_GOODWILL_PACKAGES_WHERE,
         nativeQuery = true,
@@ -184,7 +208,7 @@ interface DistributionHouseholdRepository : JpaRepository<DistributionHouseholdE
 
     companion object {
         const val LIST_GOODWILL_PACKAGES_SELECT = """
-            select d.started_at as distributionStartedAt, dh.ticket_number as ticketNumber,
+            select d.started_at as distributionStartedAt,
                    dh.goodwill_firstname as firstname, dh.goodwill_lastname as lastname,
                    dh.goodwill_birth_date as birthDate, dh.goodwill_person_count as personCount,
                    dh.goodwill_infant_count as infantCount

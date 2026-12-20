@@ -229,10 +229,13 @@ class DistributionService(
 
     /**
      * Hands out a goodwill package ("Kulanzpaket"): a ticket for someone who is not a registered
-     * household, e.g. a newcomer who didn't bring the documents for the registration yet. It is called
-     * on the ticket monitor and listed on the Kundenliste like any other ticket, but belongs to no
-     * household - so there is no lock to check and no cost contribution to charge. Same locks as
-     * [assignHouseholdToDistribution], for the same reasons.
+     * household, e.g. a newcomer who didn't bring the documents for the registration yet. It gets no
+     * ticket number: goodwill packages are called on the ticket monitor after every numbered ticket,
+     * in the order they were handed out, and listed last on the Kundenliste. It belongs to no
+     * household - so there is no lock to check and no cost contribution to charge. Takes the same
+     * locks as [assignHouseholdToDistribution], so it can't straddle a closing distribution.
+     *
+     * Returns the package's id, which is what [deleteGoodwillTicket] takes it back by.
      *
      * The [recipient] is recorded so a later check-in can see they already got one (see
      * [getGoodwillRecipientHistory]); it is never printed or shown on the ticket monitor, and is
@@ -240,11 +243,10 @@ class DistributionService(
      */
     @Transactional
     fun assignGoodwillTicket(
-        ticketNumber: Int,
         personCount: Int,
         infantCount: Int,
         recipient: GoodwillRecipient,
-    ) {
+    ): Long {
         if (infantCount > personCount) {
             throw BusinessRuleException("Es können nicht mehr Kinder unter 3 Jahren als Personen angegeben werden!")
         }
@@ -255,18 +257,14 @@ class DistributionService(
         }
 
         advisoryLockService.acquireLock(AdvisoryLockKey.CLOSE_DISTRIBUTION)
-        advisoryLockService.withLock(AdvisoryLockKey.ASSIGN_HOUSEHOLD_TO_DISTRIBUTION) {
+        return advisoryLockService.withLock(AdvisoryLockKey.ASSIGN_HOUSEHOLD_TO_DISTRIBUTION) {
             val distribution = getCurrentDistribution() ?: throw ConflictException(ALREADY_CLOSED_MESSAGE)
 
-            if (distributionHouseholdRepository.findByDistributionIdAndTicketNumber(distribution.id!!, ticketNumber) != null) {
-                throw ConflictException("Ticketnummer $ticketNumber bereits vergeben!")
-            }
-
-            distributionHouseholdRepository.save(
+            val entry = distributionHouseholdRepository.save(
                 DistributionHouseholdEntity(
                     distribution = distribution,
                     household = null,
-                    ticketNumber = ticketNumber,
+                    ticketNumber = null,
                     goodwill = true,
                     goodwillPersonCount = personCount,
                     goodwillInfantCount = infantCount,
@@ -275,9 +273,10 @@ class DistributionService(
                     goodwillBirthDate = recipient.birthDate,
                 ),
             )
-            logger.info("Goodwill package: ticket $ticketNumber for $personCount person(s) (distribution: ID ${distribution.id})")
+            logger.info("Goodwill package ID ${entry.id} for $personCount person(s) (distribution: ID ${distribution.id})")
 
             markCheckinStarted(distribution)
+            entry.id!!
         }
     }
 
@@ -304,7 +303,6 @@ class DistributionService(
             val match = goodwillMatchOf(exactName = it.exactName, sameBirthDate = it.sameBirthDate)
             GoodwillPackageItem(
                 distributionDate = it.distributionStartedAt.toLocalDate(),
-                ticketNumber = it.ticketNumber,
                 firstname = it.firstname,
                 lastname = it.lastname,
                 // found by the name alone: the caller didn't know this birth date, so it isn't handed out
@@ -380,7 +378,6 @@ class DistributionService(
             items = result.content.map {
                 GoodwillPackageListItem(
                     distributionDate = it.distributionStartedAt.toLocalDate(),
-                    ticketNumber = it.ticketNumber,
                     firstname = it.firstname,
                     lastname = it.lastname,
                     birthDate = it.birthDate,
@@ -400,20 +397,20 @@ class DistributionService(
      * Idempotent like [deleteCurrentTicket]: a ticket that is gone already is no error.
      */
     @Transactional
-    fun deleteGoodwillTicket(ticketNumber: Int) {
+    fun deleteGoodwillTicket(id: Long) {
         val distribution = getCurrentDistribution() ?: throw ConflictException(ALREADY_CLOSED_MESSAGE)
 
-        val entry = distributionHouseholdRepository.findByDistributionIdAndTicketNumber(distribution.id!!, ticketNumber)
+        val entry = distributionHouseholdRepository.findByIdAndDistributionId(id, distribution.id!!)
             ?: return
         if (!entry.goodwill) {
-            throw BusinessRuleException("Ticket $ticketNumber ist kein Kulanzpaket!")
+            throw BusinessRuleException("Das Ticket ist kein Kulanzpaket!")
         }
         if (entry.processed) {
-            throw ConflictException("Ticket $ticketNumber wurde bereits aufgerufen!")
+            throw ConflictException("Das Kulanzpaket wurde bereits aufgerufen!")
         }
 
-        if (distributionHouseholdRepository.deleteUnprocessed(entry.id!!) == 1) {
-            logger.info("Deleted goodwill ticket $ticketNumber (distribution: ID ${distribution.id})")
+        if (distributionHouseholdRepository.deleteUnprocessed(id) == 1) {
+            logger.info("Deleted goodwill package ID $id (distribution: ID ${distribution.id})")
             markTicketsCompletedIfNoneLeft(distribution)
         }
     }
@@ -441,8 +438,10 @@ class DistributionService(
         }
     }
 
-    /** What a log line names as the ticket's holder - the household number, or that it is a goodwill package. */
-    private fun ticketHolderForLog(entry: DistributionHouseholdEntity): String = entry.household?.householdId?.let { "household: $it" } ?: "goodwill package"
+    /** What a log line names a ticket by - its number and household, or the goodwill package's id. */
+    private fun ticketForLog(entry: DistributionHouseholdEntity, distribution: DistributionEntity): String = entry.household?.householdId
+        ?.let { "ticket ${entry.ticketNumber} (household: $it, distribution: ID ${distribution.id})" }
+        ?: "goodwill package ID ${entry.id} (distribution: ID ${distribution.id})"
 
     /**
      * Not read-only: the Kundenliste export is one of the sensitive-handful reads recorded in
@@ -464,12 +463,13 @@ class DistributionService(
                 changedFields = emptyMap(),
             ),
         )
+        // in the order they are called: the numbered tickets, then the goodwill packages as handed out
         val sortedHouseholds = distributionHouseholdRepository.findByDistributionId(currentDistribution.id!!)
-            .sortedBy { it.ticketNumber }
+            .sortedWith(compareBy<DistributionHouseholdEntity, Int?>(nullsLast()) { it.ticketNumber }.thenBy { it.id })
         val countHouseholds = sortedHouseholds.size
 
         val halftimeIndex = BigDecimal(countHouseholds - 1).divide(BigDecimal("2"), RoundingMode.FLOOR).toInt()
-        val halftimeTicketNumber = if (countHouseholds > 1) sortedHouseholds[halftimeIndex].ticketNumber else null
+        val halftimeEntry = if (countHouseholds > 1) sortedHouseholds[halftimeIndex] else null
         // one per ticket below, plus every further person of a household or a goodwill package
         val countAddPersons = sortedHouseholds
             .mapNotNull { it.household }
@@ -484,10 +484,11 @@ class DistributionService(
             logoContentType = MimeTypeUtils.IMAGE_PNG_VALUE,
             logoBytes = logoBytes,
             title = "Kundenliste zur Ausgabe vom $formattedDate",
-            halftimeTicketNumber = halftimeTicketNumber,
+            halftimeTicketNumber = halftimeEntry?.ticketNumber,
             countHouseholdsOverall = countHouseholds,
             countPersonsOverall = countAddPersons + countHouseholds,
-            households = mapHouseholdsForPdf(sortedHouseholds, currentDistribution.startedAt.toLocalDate()),
+            households = mapHouseholdsForPdf(sortedHouseholds, currentDistribution.startedAt.toLocalDate())
+                .mapIndexed { index, item -> if (halftimeEntry != null && index == halftimeIndex) item.copy(halftime = true) else item },
         )
 
         val bytes = pdfService.generatePdf(data, "/pdf-templates/distribution-customerlist/customerlist.xsl")
@@ -527,10 +528,7 @@ class DistributionService(
         if (distributionHouseholdEntity != null) {
             distributionHouseholdEntity.processed = false
             distributionHouseholdRepository.save(distributionHouseholdEntity)
-            logger.info(
-                "Reopened ticket ${distributionHouseholdEntity.ticketNumber} " +
-                    "(${ticketHolderForLog(distributionHouseholdEntity)}, distribution: ID ${distribution.id})",
-            )
+            logger.info("Reopened ${ticketForLog(distributionHouseholdEntity, distribution)}")
         }
 
         return mapToTicketScreenTicket(getCurrentTicketNumber(), distribution)
@@ -570,9 +568,8 @@ class DistributionService(
 
             val nextTicket = getCurrentTicketNumber()
             logger.info(
-                "Processed ticket ${distributionHouseholdEntity.ticketNumber} " +
-                    "(${ticketHolderForLog(distributionHouseholdEntity)}, distribution: ID ${distribution.id}), " +
-                    "next one: ${nextTicket?.ticketNumber}",
+                "Processed ${ticketForLog(distributionHouseholdEntity, distribution)}, " +
+                    "next one: ${nextTicket?.let { it.ticketNumber ?: "goodwill package ID ${it.id}" }}",
             )
 
             // A ticket having been *processed* is the first point at which food has demonstrably
@@ -624,16 +621,15 @@ class DistributionService(
 
     /**
      * The household holding [ticketNumber] in the current distribution - for a customer who shows up
-     * with nothing but their ticket. `null` when the ticket is a goodwill package, which has no
-     * household to show.
+     * with nothing but their ticket. Only a household's ticket has a number; goodwill packages have none.
      */
     @Transactional(readOnly = true)
-    fun getHouseholdIdForTicketNumber(ticketNumber: Int): Long? {
+    fun getHouseholdIdForTicketNumber(ticketNumber: Int): Long {
         val distribution = getCurrentDistribution() ?: throw ConflictException(ALREADY_CLOSED_MESSAGE)
 
-        val entry = distributionHouseholdRepository.findByDistributionIdAndTicketNumber(distribution.id!!, ticketNumber)
+        return distributionHouseholdRepository.findByDistributionIdAndTicketNumber(distribution.id!!, ticketNumber)
+            ?.household?.householdId
             ?: throw NotFoundException("Ticket $ticketNumber wurde in der laufenden Ausgabe nicht vergeben!")
-        return entry.household?.householdId
     }
 
     /**
@@ -669,10 +665,7 @@ class DistributionService(
         val distributionHouseholdEntity = getFirstUnprocessedDistributionHouseholdEntity(distribution, householdId)
 
         distributionHouseholdEntity?.takeIf { distributionHouseholdRepository.deleteUnprocessed(it.id!!) == 1 }?.let {
-            logger.info(
-                "Deleted ticket ${it.ticketNumber} " +
-                    "(${ticketHolderForLog(it)}, distribution: ID ${distribution.id})",
-            )
+            logger.info("Deleted ${ticketForLog(it, distribution)}")
 
             markTicketsCompletedIfNoneLeft(distribution)
         }
@@ -780,13 +773,13 @@ class DistributionService(
         endedAt = distribution.endedAt,
     )
 
-    private fun getLastProcessedDistributionHouseholdEntity(distribution: DistributionEntity): DistributionHouseholdEntity? = distributionHouseholdRepository.findFirstByDistributionIdAndProcessedTrueOrderByTicketNumberDesc(distribution.id!!)
+    private fun getLastProcessedDistributionHouseholdEntity(distribution: DistributionEntity): DistributionHouseholdEntity? = distributionHouseholdRepository.findLastProcessed(distribution.id!!)
 
     private fun getFirstUnprocessedDistributionHouseholdEntity(
         distribution: DistributionEntity,
         householdId: Long? = null,
     ): DistributionHouseholdEntity? = if (householdId == null) {
-        distributionHouseholdRepository.findFirstByDistributionIdAndProcessedFalseOrderByTicketNumberAsc(distribution.id!!)
+        distributionHouseholdRepository.findNextUnprocessed(distribution.id!!)
     } else {
         distributionHouseholdRepository.findByDistributionIdAndHouseholdHouseholdId(distribution.id!!, householdId)?.takeUnless { it.processed }
     }

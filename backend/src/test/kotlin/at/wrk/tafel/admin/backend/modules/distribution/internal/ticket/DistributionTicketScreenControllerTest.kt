@@ -180,6 +180,22 @@ internal class DistributionTicketScreenControllerTest {
     }
 
     @Test
+    fun `show next ticket puts a goodwill package on the monitor as Kulanzpaket`() {
+        val expectedResponse = TicketScreenTicketResponse(ticketNumber = null, householdId = null, pendingCostContribution = null, goodwill = true, goodwillPersonCount = 3)
+        every { service.closeCurrentTicketAndGetNext(true) } returns expectedResponse
+
+        val response = controller.showNextTicket(TicketScreenShowNextTicketRequest(costContributionPaid = true))
+
+        assertThat(response).isEqualTo(expectedResponse)
+        verify {
+            sseOutboxService.saveOutboxEntry(
+                TICKET_SCREEN_SHOW_VALUE_NOTIFICATION_NAME,
+                TicketScreenShowTextRequest(text = "Ticket", value = "Kulanzpaket"),
+            )
+        }
+    }
+
+    @Test
     fun `show next ticket without a new decision passes null through to the service`() {
         val expectedResponse = TicketScreenTicketResponse(ticketNumber = 124, householdId = 300, pendingCostContribution = BigDecimal("0.00"))
         every { service.closeCurrentTicketAndGetNext(null) } returns expectedResponse

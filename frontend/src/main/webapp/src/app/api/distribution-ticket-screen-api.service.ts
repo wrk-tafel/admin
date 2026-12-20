@@ -65,7 +65,7 @@ export interface TicketScreenTicketResponse {
   householdName?: string | null;
   processedTicketsCount?: number | null;
   totalTicketsCount?: number | null;
-  /** A goodwill package ("Kulanzpaket") - no customer behind it, so `householdId` is `null`. */
+  /** A goodwill package ("Kulanzpaket") - no customer and no ticket number behind it, so `householdId` and `ticketNumber` are `null`. */
   goodwill?: boolean;
   goodwillPersonCount?: number | null;
 }

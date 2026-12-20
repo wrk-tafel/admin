@@ -308,9 +308,10 @@ internal class DistributionControllerTest {
 
     @Test
     fun `assign goodwill ticket`() {
+        every { service.assignGoodwillTicket(any(), any(), any()) } returns 42L
+
         val response = controller.assignGoodwillTicket(
             GoodwillTicketRequest(
-                ticketNumber = 7,
                 personCount = 3,
                 infantCount = 1,
                 firstname = "Max",
@@ -320,9 +321,9 @@ internal class DistributionControllerTest {
         )
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.CREATED)
+        assertThat(response.body).isEqualTo(GoodwillTicketResponse(id = 42L))
         verify {
             service.assignGoodwillTicket(
-                ticketNumber = 7,
                 personCount = 3,
                 infantCount = 1,
                 recipient = GoodwillRecipient("Max", "Muster", LocalDate.of(1990, 5, 1)),

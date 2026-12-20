@@ -39,7 +39,10 @@ block over the actually-open one from another's.
   `goodwillLastname` and `goodwillBirthDate` (required on hand-out, nullable once retention cleared it) (`ck_distributions_households_goodwill` allows
   exactly one of the two shapes). The recipient is there only so check-in can see earlier packages
   of the same person (`getGoodwillRecipientHistory`, matched like the household duplicate check: same birth date and a similar name by `soundex`/Levenshtein on `household_duplicate_name_key`, or the same name with another birth date - and, by the same rule, the registered persons it may be, `HouseholdRepository.findPersonsMatchingGoodwillRecipient`, so an existing customer gets a normal check-in instead; a match found by the name alone comes without its stored birth date, and the lookup is audited as `GoodwillRecipientHistory` with the matched customer numbers); it is never printed or shown on the ticket monitor, and `GoodwillRecipientRetentionService`
-  clears it once the distribution is older than `tafeladmin.goodwillDeletion.retentionTime` (1 year). It is queued, called and listed on the Kundenliste like any ticket, but
+  clears it once the distribution is older than `tafeladmin.goodwillDeletion.retentionTime` (1 year). It has no `ticketNumber`
+  (`ck_distributions_households_ticket_number`): the queue (`findNextUnprocessed`/`findLastProcessed`) calls goodwill packages
+  after every numbered ticket, in the order of their `id`, the ticket monitor shows "Kulanzpaket" for one, and the
+  Kundenliste lists them last; it is taken back by its `id`. It is called and listed like any ticket otherwise, but
   owes no cost contribution and has no demographics: the closing statistics count it separately
   (`countGoodwillPackages`/`countGoodwillPersons`) rather than as a household. Anything reading
   `ticket.household` has to expect `null`.
@@ -59,7 +62,7 @@ and `sendMails()` (manual re-send, see below).
 
 ### Controllers
 - **DistributionController** — `/api/distributions*`: list, create, close, notes, statistics,
-  goodwill packages (`POST /goodwill-tickets`, `DELETE /goodwill-tickets/{ticketNumber}`, `POST /goodwill-tickets/recipient-history`, `POST /goodwill-tickets/search` for the "Kulanzpakete" list, `GET /goodwill-tickets/privacy-notice` for the Art. 13 notice PDF to hand out, `GoodwillPrivacyNoticeService`), household-list PDF, manual mail re-send, and the `distribution` SSE topic (`DistributionSseTopic`) that pushes
+  goodwill packages (`POST /goodwill-tickets`, answering with the package's `id`, `DELETE /goodwill-tickets/{id}`, `POST /goodwill-tickets/recipient-history`, `POST /goodwill-tickets/search` for the "Kulanzpakete" list, `GET /goodwill-tickets/privacy-notice` for the Art. 13 notice PDF to hand out, `GoodwillPrivacyNoticeService`), household-list PDF, manual mail re-send, and the `distribution` SSE topic (`DistributionSseTopic`) that pushes
   `DistributionUpdateResponse` whenever the current distribution starts/ends. The response also
   carries `registeredCustomers` (the header's live count): the stream re-sends it whenever the
   count changes, driven by the `dashboard_update` notification, so the header needs no stream of its own.

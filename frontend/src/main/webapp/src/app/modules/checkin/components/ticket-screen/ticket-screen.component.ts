@@ -43,6 +43,11 @@ export class TicketScreenComponent {
 
   readonly text = computed(() => this.ticketScreenData()?.text ?? undefined);
   readonly value = computed(() => this.ticketScreenData()?.value ?? '-');
+  /**
+   * A word rather than a number - e.g. "Kulanzpaket" for a goodwill package, which has no ticket
+   * number - is shown smaller, so it fits the screen.
+   */
+  readonly valueSizeClass = computed(() => this.value().length > 4 ? 'text-[14cqmin]' : 'text-[48cqmin]');
 
   // Stamped on every message, including the resend a fresh SSE connection gets right after
   // reconnecting - so a stale display can say exactly how stale it is rather than just "disconnected".

@@ -40,7 +40,7 @@ data class HouseholdExportNoteRow(
 data class HouseholdExportAttendanceRow(
     val startedAt: String,
     val endedAt: String,
-    val ticketNumber: Int,
+    val ticketNumber: Int?,
     val processed: String,
     val costContributionPaid: String,
 )

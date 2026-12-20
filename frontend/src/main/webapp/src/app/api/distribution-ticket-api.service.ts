@@ -27,7 +27,5 @@ export interface TicketNumberResponse {
 
 export interface TicketHouseholdResponse {
   ticketNumber: number;
-  /** `null` for a goodwill package ("Kulanzpaket"), which has no customer behind it. */
-  householdId: number | null;
-  goodwill?: boolean;
+  householdId: number;
 }

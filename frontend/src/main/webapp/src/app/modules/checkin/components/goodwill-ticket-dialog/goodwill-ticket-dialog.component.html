@@ -1,7 +1,8 @@
 <tafel-dialog testId="goodwill-ticket-dialog" type="info" title="Kulanzpaket ausgeben">
   <div tafel-dialog-content>
-    <p class="mb-4">Für Personen ohne Kundennummer, z.B. wenn die Unterlagen für die Aufnahme fehlen. Das Ticket wird
-      aufgerufen und steht auf der Kundenliste wie jedes andere, der Name dort aber nicht. Bitte der Person das Blatt "Datenschutzerklärung (Kulanzpaket)" mitgeben.</p>
+    <p class="mb-4">Für Personen ohne Kundennummer, z.B. wenn die Unterlagen für die Aufnahme fehlen. Ein Kulanzpaket
+      bekommt keine Ticket-Nummer: Kulanzpakete werden ganz am Ende aufgerufen, nach allen Tickets, und stehen am Ende der
+      Kundenliste, der Name dort aber nicht. Bitte der Person das Blatt "Datenschutzerklärung (Kulanzpaket)" mitgeben.</p>
     <div class="flex flex-col gap-2">
       <div class="flex flex-col sm:flex-row gap-2">
         <mat-form-field class="flex-1">
@@ -69,7 +70,7 @@
               <ul class="list-disc pl-5">
                 @for (item of earlier; track $index) {
                   <li testid="goodwillHistoryItem">
-                    {{ formatDate(item.distributionDate) }} - Ticket {{ item.ticketNumber }}:
+                    {{ formatDate(item.distributionDate) }}:
                     {{ item.firstname }} {{ item.lastname }}@if (item.birthDate) {, geb. {{ formatDate(item.birthDate) }}},
                     {{ item.personCount }} {{ item.personCount === 1 ? 'Person' : 'Personen' }}
                     @if (matchLabel[item.match]; as label) {
@@ -83,16 +84,6 @@
         }
       </div>
 
-      <mat-form-field>
-        <mat-label>Ticket-Nummer</mat-label>
-        <input testid="goodwillTicketNumberInput" matInput type="number" min="1" #ticketNumberInput
-               [ngModel]="ticketNumber()" (ngModelChange)="changeTicketNumber($event)"
-               [errorStateMatcher]="ticketNumberErrorMatcher" [readonly]="submitting()"
-               (keydown.enter)="confirm()" (wheel)="$event.preventDefault()">
-        @if (ticketNumberError(); as message) {
-          <mat-error testid="goodwillTicketNumberError">{{ message }}</mat-error>
-        }
-      </mat-form-field>
       <mat-form-field>
         <mat-label>Personen</mat-label>
         <input testid="goodwillPersonCountInput" matInput type="number" min="1" max="99"
@@ -112,7 +103,7 @@
   </div>
   <div tafel-dialog-actions>
     <button testid="okButton" matButton="filled" (click)="confirm()"
-            [disabled]="!valid() || !!birthDateModel.invalid || submitting() || !!ticketNumberError()">Ausgeben</button>
+            [disabled]="!valid() || !!birthDateModel.invalid || submitting()">Ausgeben</button>
     <button testid="cancelButton" matButton="outlined" (click)="dialogRef.close()" [disabled]="submitting()">Abbrechen</button>
   </div>
 </tafel-dialog>
