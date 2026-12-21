@@ -45,7 +45,7 @@
     "chart.js": "4.6.3",
     "core-js": "3.52.0",
     "dayjs": "1.11.23",
-    "html-to-image": "1.11.13",
+    "html-to-image": "2.0.1",
     "ng2-charts": "11.0.0",
     "ngx-cookie-service": "22.2.2",
     "ngx-scrollbar": "19.1.5",
@@ -92,7 +92,7 @@
   "overrides": {
     "handlebars": "4.7.10",
     "brace-expansion": "5.1.6",
-    "minimatch": "11.0.19",
+    "minimatch": "11.0.20",
     "qs": "6.17.2",
     "cypress-axe": {
       "cypress": "$cypress"
