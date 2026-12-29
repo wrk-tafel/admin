@@ -175,6 +175,33 @@ internal class DocumentScannerWatcherServiceTest {
         verify(exactly = 3) { sseOutboxService.saveOutboxEntry(DocumentScannerWatcherService.NOTIFICATION_NAME, any()) }
     }
 
+    /** The outage falls between two polls, so only the client that asked for the listing saw it. */
+    @Test
+    fun `pollForChanges announces the folder again after only a client saw it gone`() {
+        val unavailable = ScannerFileListResponse(emptyList(), available = false)
+        every { scannerFileService.isEnabled() } returns true
+        every { scannerFileService.listFiles() } returns emptyList()
+        every { scannerFileService.listing() } returns unavailable
+
+        service.pollForChanges()
+        assertThat(service.currentListing()).isEqualTo(unavailable)
+        service.pollForChanges()
+
+        verifyOrder {
+            sseOutboxService.saveOutboxEntry(DocumentScannerWatcherService.NOTIFICATION_NAME, unavailable)
+            sseOutboxService.saveOutboxEntry(DocumentScannerWatcherService.NOTIFICATION_NAME, ScannerFileListResponse(emptyList()))
+        }
+    }
+
+    @Test
+    fun `currentListing does not publish an unchanged listing`() {
+        every { scannerFileService.listing() } returns ScannerFileListResponse(emptyList())
+
+        service.currentListing()
+
+        verify(exactly = 0) { sseOutboxService.saveOutboxEntry(any(), any()) }
+    }
+
     /** The import's own caller is not the poll: a failure there still belongs to the request. */
     @Test
     fun `publishIfChanged still throws when the scanner folder is unreachable`() {

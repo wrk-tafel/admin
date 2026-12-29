@@ -20,11 +20,12 @@ import java.io.ByteArrayInputStream
 @PreAuthorize("hasAuthority('CUSTOMER_DOCUMENTS')")
 class DocumentScannerController(
     private val scannerFileService: ScannerFileService,
+    private val documentScannerWatcherService: DocumentScannerWatcherService,
     private val auditLogWriter: AuditLogWriter,
 ) {
 
     @GetMapping
-    fun getScannerFiles(): ScannerFileListResponse = scannerFileService.listing()
+    fun getScannerFiles(): ScannerFileListResponse = documentScannerWatcherService.currentListing()
 
     /**
      * One of the sensitive-handful reads recorded in `audit_log` (see issue #3180) - a scanned file

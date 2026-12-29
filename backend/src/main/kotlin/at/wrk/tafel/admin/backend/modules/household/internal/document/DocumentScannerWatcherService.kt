@@ -124,6 +124,14 @@ class DocumentScannerWatcherService(
         publish(ScannerFileListResponse(scannerFileService.listFiles()))
     }
 
+    /**
+     * The listing for a client that asks for it, published like a poll's when it is news. The next
+     * poll compares against [lastPublished], so a state only this client was told about - the folder
+     * gone for less than a poll interval - would otherwise never be corrected on its screen.
+     */
+    @Synchronized
+    fun currentListing(): ScannerFileListResponse = scannerFileService.listing().also { publish(it) }
+
     @Synchronized
     private fun publish(current: ScannerFileListResponse) {
         if (current != lastPublished) {
