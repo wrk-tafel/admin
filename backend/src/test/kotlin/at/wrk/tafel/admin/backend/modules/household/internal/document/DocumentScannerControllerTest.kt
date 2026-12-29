@@ -22,6 +22,9 @@ internal class DocumentScannerControllerTest {
     private lateinit var scannerFileService: ScannerFileService
 
     @RelaxedMockK
+    private lateinit var documentScannerWatcherService: DocumentScannerWatcherService
+
+    @RelaxedMockK
     private lateinit var auditLogWriter: AuditLogWriter
 
     @InjectMockKs
@@ -30,7 +33,7 @@ internal class DocumentScannerControllerTest {
     @Test
     fun `get scanner files`() {
         val files = listOf(ScannerFileItem(fileName = "scan1.pdf", displayName = "Scan 1", sizeBytes = 100, modifiedAt = LocalDateTime.now()))
-        every { scannerFileService.listing() } returns ScannerFileListResponse(files)
+        every { documentScannerWatcherService.currentListing() } returns ScannerFileListResponse(files)
 
         val response = controller.getScannerFiles()
 
@@ -45,14 +48,14 @@ internal class DocumentScannerControllerTest {
      */
     @Test
     fun `get scanner files returns an empty list while the feature is switched off`() {
-        every { scannerFileService.listing() } returns ScannerFileListResponse(emptyList())
+        every { documentScannerWatcherService.currentListing() } returns ScannerFileListResponse(emptyList())
 
         assertThat(controller.getScannerFiles().items).isEmpty()
     }
 
     @Test
     fun `get scanner files says so when the scanner folder is not available`() {
-        every { scannerFileService.listing() } returns ScannerFileListResponse(emptyList(), available = false)
+        every { documentScannerWatcherService.currentListing() } returns ScannerFileListResponse(emptyList(), available = false)
 
         assertThat(controller.getScannerFiles().available).isFalse()
     }
