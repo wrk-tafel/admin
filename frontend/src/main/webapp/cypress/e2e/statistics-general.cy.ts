@@ -40,7 +40,17 @@ describe('Statistics General', () => {
   // The three years of weekly distributions in the testdata are what make this assertable: against
   // a fixture whose households never expire and that holds one distribution, both periods answer
   // the same number and every card reads "0". See db-migration-testdata/testdata.sql.
+  //
+  // Looks at the previous year rather than the running one the screen opens with: in the first days
+  // of January the running year holds no distribution or a single one, which has no course to show.
   it('states a real change per key figure, not a flat zero', () => {
+    const previousYear = dayjs().year() - 1;
+    cy.intercept('GET', `/api/statistics/data?fromDate=${previousYear}-01-01&toDate=${previousYear}-12-31`)
+      .as('previousYearData');
+    cy.byTestId('dateRangeModeInput').contains('Vorjahr').click();
+    cy.wait('@previousYearData');
+    cy.contains(`Zeitraum: 01.01.${previousYear} - 31.12.${previousYear}`).should('be.visible');
+
     // logistics is recorded per distribution, so this one moves whenever the compared years hold
     // different collections - which the seeded history makes sure they do
     cy.byTestId('statisticsPanel-shopItemsTotal').within(() => {
