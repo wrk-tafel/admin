@@ -42,10 +42,10 @@
     "@tailwindcss/postcss": "4.3.5",
     "@zxing/browser": "0.2.1",
     "@zxing/library": "0.23.0",
-    "chart.js": "4.6.4",
+    "chart.js": "4.6.5",
     "core-js": "3.52.0",
     "dayjs": "1.11.23",
-    "html-to-image": "2.3.99",
+    "html-to-image": "2.3.105",
     "ng2-charts": "12.0.0",
     "ngx-cookie-service": "22.2.3",
     "ngx-scrollbar": "19.1.5",
@@ -55,11 +55,11 @@
     "tslib": "2.9.1"
   },
   "devDependencies": {
-    "@angular-eslint/builder": "22.9.0",
-    "@angular-eslint/eslint-plugin": "22.9.0",
-    "@angular-eslint/eslint-plugin-template": "22.9.0",
-    "@angular-eslint/schematics": "22.9.0",
-    "@angular-eslint/template-parser": "22.9.0",
+    "@angular-eslint/builder": "22.9.1",
+    "@angular-eslint/eslint-plugin": "22.9.1",
+    "@angular-eslint/eslint-plugin-template": "22.9.1",
+    "@angular-eslint/schematics": "22.9.1",
+    "@angular-eslint/template-parser": "22.9.1",
     "@angular/build": "22.3.2",
     "@angular/cli": "22.3.2",
     "@angular/compiler-cli": "22.3.4",
@@ -70,7 +70,7 @@
     "@typescript-eslint/parser": "8.79.0",
     "@vitest/browser-playwright": "5.1.2",
     "@vitest/coverage-v8": "5.1.2",
-    "angular-eslint": "22.9.0",
+    "angular-eslint": "22.9.1",
     "axe-core": "4.14.1",
     "cypress": "16.7.0",
     "cypress-axe": "1.7.0",
@@ -92,7 +92,7 @@
   "overrides": {
     "handlebars": "4.7.10",
     "brace-expansion": "5.1.6",
-    "minimatch": "11.0.31",
+    "minimatch": "11.0.33",
     "qs": "6.17.2",
     "cypress-axe": {
       "cypress": "$cypress"
