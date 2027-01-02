@@ -1,4 +1,4 @@
-<div class="pb-20">
+<div class="grow">
   @if (customerData()?.locked) {
     <div testid="lock-info-banner" class="tafel-banner-error">
       <div><strong>Kunde ist gesperrt!</strong> Änderungen können nicht gespeichert werden.</div>
@@ -52,7 +52,7 @@
   <tafel-customer-form [customerData]="customerData()" (customerDataChange)="customerDataUpdated($event)" [editMode]="editMode()"></tafel-customer-form>
 </div>
 
-<div testid="customer-edit-actionbar" class="sticky bottom-0 z-10 -mx-6 mt-4 flex items-center justify-between gap-4 border-t border-gray-200 bg-[var(--tafel-surface)] px-6 py-3">
+<div testid="customer-edit-actionbar" class="sticky bottom-0 z-10 -mx-6 -mb-6 mt-4 flex items-center justify-between gap-4 border-t border-gray-200 bg-[var(--tafel-surface)] px-6 py-3">
   <div>
     @if (dirty()) {
       <span testid="unsaved-changes-indicator" class="badge badge-warning">Ungespeicherte Änderungen</span>
