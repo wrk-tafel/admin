@@ -3,6 +3,10 @@
 Diese Datei dokumentiert die nennenswerten Änderungen an Tafel Admin auf Deutsch, kurz und knapp gehalten. Jede neue Funktion oder Korrektur, die für Anwender:innen sichtbar ist, ergänzt hier einen Eintrag unter `## [Unreleased]`. Die Release-Pipeline übernimmt neu hinzugekommene Zeilen automatisch in die Release-Notes auf GitHub (siehe `release.yml` und CLAUDE.md, Abschnitt "Changelog").
 Jeder Eintrag ist eine einzelne, nicht umgebrochene Zeile, die mit `- ` beginnt - die Release-Pipeline erkennt einen neuen Changelog-Eintrag genau daran.
 ## [Unreleased]
+- Benutzer und Kunden → Anlegen/Bearbeiten: Die Leiste mit "Speichern" bleibt jetzt immer ganz am unteren Bildschirmrand, statt am Seitenende nach oben zu rutschen.
+- Dunkles Design: Rot umrandete Schaltflächen wie "Entfernen" oder "Löschen" sind jetzt besser lesbar.
+
+## [1.39.4] - 2026-12-29
 - Kunden → Detailansicht → Dokumente: Der Hinweis "Kein Scanner verfügbar" verschwindet jetzt auch dann von selbst, wenn der Scanner-Ordner nur ganz kurz nicht erreichbar war.
 
 ## [1.39.0] - 2026-12-20

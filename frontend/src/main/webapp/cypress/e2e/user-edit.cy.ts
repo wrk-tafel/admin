@@ -339,6 +339,24 @@ describe('User Edit', () => {
     });
   });
 
+  it('keeps the action bar at the bottom of the viewport, wherever the page is scrolled', () => {
+    cy.createDummyUser().then(response => {
+      cy.visit('/benutzer/bearbeiten/' + response.body.id);
+      cy.byTestId('firstnameInput').should('have.value', response.body.firstname);
+
+      // The second one is taller than the content, so the page does not scroll at all
+      [768, 3000].forEach(height => {
+        cy.viewport(1024, height);
+        (['top', 'bottom'] as const).forEach(position => {
+          cy.scrollTo(position, {ensureScrollable: false});
+          cy.byTestId('user-edit-actionbar').should(bar => {
+            expect(bar[0].getBoundingClientRect().bottom).to.be.closeTo(height, 1);
+          });
+        });
+      });
+    });
+  });
+
   it('remains usable on mobile viewports', () => {
     cy.createDummyUser().then((response) => {
       const user = response.body;

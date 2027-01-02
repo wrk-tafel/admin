@@ -15,7 +15,10 @@ import {HasUnsavedChanges} from '../../../../common/guards/unsaved-changes.guard
   imports: [
     UserFormComponent,
     MatButtonModule
-  ]
+  ],
+  // Fills the height the layout gives the screen, so the sticky action bar rests at the bottom
+  // of the viewport even while the content is short - same pattern as the customer quick check.
+  host: {class: 'flex flex-1 flex-col'}
 })
 export class UserEditComponent implements HasUnsavedChanges {
   permissionsData = input<UserPermission[]>();
