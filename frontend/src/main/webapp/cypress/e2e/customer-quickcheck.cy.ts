@@ -51,6 +51,14 @@ describe('Customer QuickCheck', () => {
     });
   });
 
+  it('has no accessibility violations in the dark theme', () => {
+    cy.byTestId('remove-person-1').should('be.visible');
+    // Set directly: choosing it under "Mein Konto" would store it for an account other specs share
+    cy.get('html').invoke('addClass', 'dark-theme');
+
+    cy.checkAccessibility(MAIN_CONTENT);
+  });
+
   it('answers an income above the limit with "Kein Anspruch vorhanden"', () => {
     cy.byTestId('birthDateInput-0').type(birthDateForAge(30));
     cy.byTestId('incomeInput-0').type('10000');

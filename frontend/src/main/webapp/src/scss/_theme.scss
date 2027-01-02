@@ -26,6 +26,9 @@
     // job's accessibility gate fails on anything below it, on every screen the colour appears on.
     // All four take white, so a coloured surface reads the same way whichever severity it is.
     --tafel-severity-danger: #c62828; // 5.6:1 with white
+    // The danger colour drawn as text or outline on a surface rather than as the surface itself. The
+    // dark theme needs a lighter one there, while a filled button keeps the colour above.
+    --tafel-severity-danger-on-surface: var(--tafel-severity-danger);
     --tafel-severity-success: #15803d; // 5.0:1 with white
     // Deep enough to carry white text: the brighter amber this replaces managed 1.9:1 with white
     // and needed near-black instead, which on a colour that luminous reads as glare rather than as
